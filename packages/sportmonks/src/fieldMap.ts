@@ -54,17 +54,16 @@ export function buildScoreCatalog(scoresBody: unknown): ScoreCatalog {
 /**
  * The fielder credited with a run-out, or null when the source names none (-> `runout_fielder_missing`).
  *
- * Spec §5.6, applied literally: the credited fielder is the `runoutby` relation, `runout_by_id`.
- * FIELD_MAP §5.2: `runout_by_id` is null on every single-fielder run-out (that fielder is only in
- * `catch_stump_player_id`) and on every run-out before 2021. The commissioner may rule that a lone
- * `catch_stump_player_id` counts; that is this one-line change:
- *   const id = rec.runout_by_id ?? rec.catch_stump_player_id;
+ * Spec §5.6 (commissioner decision, 2026-11-26): the first-named fielder scores, i.e.
+ * `catch_stump_player_id`, else `runout_by_id`. A second named fielder gets 0.
+ * FIELD_MAP §5.2: Sportmonks stores the fielders in Cricinfo's order (`catch_stump_player_id` first);
+ * a single fielder is only in `catch_stump_player_id`, and `runout_by_id` is null before 2021.
  */
 export function runOutCreditedFielder(rec: {
   runout_by_id: number | null;
   catch_stump_player_id: number | null;
 }): string | null {
-  const id = rec.runout_by_id;
+  const id = rec.catch_stump_player_id ?? rec.runout_by_id;
   return id === null ? null : String(id);
 }
 

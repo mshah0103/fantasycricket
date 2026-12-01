@@ -97,14 +97,18 @@ describe('normalizeCricsheetMatch: IPL 2025 match 64 (GT v LSG)', () => {
 describe('normalizeCricsheetMatch: IPL 2025 match 29 (fielding sample)', () => {
   const n = normalizeCricsheetMatch(m29, { matchId: '1473466' });
 
-  it('no run-out is credited (Task 12 ruling): each is flagged runout_fielder_missing on the batter, naming every fielder', () => {
-    for (const p of n.players) expect(p.regulation.fielding.runOuts).toBe(0);
-    expect(n.flags.map((f) => f.code)).toEqual(['runout_fielder_missing', 'runout_fielder_missing', 'runout_fielder_missing']);
+  it('a single-fielder run-out is credited; multi-fielder run-outs are flagged on the batter, naming every fielder (spec §5.6)', () => {
+    // MM Sharma: run out (Santner), the only fielder, so Santner is credited.
+    expect(byName(n, 'MJ Santner').regulation.fielding.runOuts).toBe(1);
+    for (const p of n.players) if (n.playerNames[p.playerId] !== 'MJ Santner') expect(p.regulation.fielding.runOuts).toBe(0);
+    // Two fielders each: Cricsheet's order can't say who was named first, so nobody is credited.
+    expect(n.flags.map((f) => f.code)).toEqual(['runout_fielder_missing', 'runout_fielder_missing']);
     const byBatter = new Map(n.flags.map((f) => [n.playerNames[f.playerId!], f]));
-    expect([...byBatter.keys()]).toEqual(['Ashutosh Sharma', 'Kuldeep Yadav', 'MM Sharma']);
+    expect([...byBatter.keys()]).toEqual(['Ashutosh Sharma', 'Kuldeep Yadav']);
     expect(byBatter.get('Ashutosh Sharma')!.detail).toMatch(/RD Rickelton.*WG Jacks/);
     expect(byBatter.get('Kuldeep Yadav')!.detail).toMatch(/RA Bawa.*substitute.*RD Rickelton/);
-    expect(byBatter.get('MM Sharma')!.detail).toMatch(/MJ Santner/);
+    for (const f of n.flags) expect(f.detail).toMatch(/not credited \(Cricsheet's fielder order can't say who was named first; spec §5\.6\)$/);
+    expect(byName(n, 'MM Sharma').flags).toEqual([]);
     for (const f of n.flags) {
       expect(f.fixtureId).toBe('cs:1473466');
       expect(byName(n, n.playerNames[f.playerId!]!).flags).toContainEqual(f);

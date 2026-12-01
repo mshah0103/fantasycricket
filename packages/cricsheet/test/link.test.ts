@@ -115,9 +115,10 @@ describe('applyLinks', () => {
     body.innings = [
       {
         team: 'Gujarat Titans',
-        overs: [{ over: 0, deliveries: [{ batter: 'Shubman Gill', bowler: 'Avesh Khan', non_striker: 'JC Buttler', runs: { batter: 0, extras: 0, total: 0 }, wickets: [{ kind: 'run out', player_out: 'Shubman Gill', fielders: [{ name: 'MR Marsh' }] }] }] }],
+        overs: [{ over: 0, deliveries: [{ batter: 'Shubman Gill', bowler: 'Avesh Khan', non_striker: 'JC Buttler', runs: { batter: 0, extras: 0, total: 0 }, wickets: [{ kind: 'run out', player_out: 'Shubman Gill', fielders: [{ name: 'MR Marsh' }, { name: 'RR Pant' }] }] }] }],
       },
     ];
+    // Two fielders, so the run-out is flagged on Gill rather than credited (spec §5.6): the flag's id must be linked too.
     const n = normalizeCricsheetMatch(body, { matchId: '9' });
     const gill = csId(n, 'Shubman Gill');
     const linked = new Map([[gill, '3362'], [csId(n, 'MR Marsh'), '31']]);

@@ -92,7 +92,10 @@ describe('buildHistory', () => {
     const archive = createFileArchive(tmp);
     await seed(archive);
     await archive.save('/fixtures/99001', {}, 200, superOverWithoutDetail(99001), new Date(Date.UTC(2026, 0, 4)));
-    await archive.save('/fixtures/65571', {}, 200, load('ipl2025-fielding-sample.json'), new Date(Date.UTC(2026, 0, 4))); // runout_fielder_missing
+    // m29 with Mohit Sharma's run-out stripped of its fielder: a run-out naming nobody is runout_fielder_missing (spec §5.6).
+    const m29 = structuredClone(load('ipl2025-fielding-sample.json')) as { data: { batting: Record<string, any>[] } };
+    m29.data.batting.find((b) => b.player_id === 2348)!.catch_stump_player_id = null;
+    await archive.save('/fixtures/65571', {}, 200, m29, new Date(Date.UTC(2026, 0, 4)));
     // A whole-fixture failure: counted in coverage as fixture_unparseable, but it has no normalized fixture.
     await archive.save('/fixtures/77777', {}, 200, { data: { id: 77777, league_id: 1, season_id: 1689, starting_at: '2025-04-01T14:00:00Z' } }, new Date(Date.UTC(2026, 0, 4)));
     const coverage = await buildHistory(archive, out);

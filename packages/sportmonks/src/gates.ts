@@ -182,7 +182,7 @@ function gate1(scan: Scan): string {
     '',
     table(['Season', 'Run-outs', 'With runout_by_id', 'Only catch_stump_player_id', 'Neither', 'Credited (current rule)'], rows),
     '',
-    `Current rule (read from \`runOutCreditedFielder\`): ${rule.sentence} Which fielder to credit, and whether a lone \`catch_stump_player_id\` counts, is a pending commissioner decision (spec §5.6, FIELD_MAP §5.2).`,
+    `Current rule (read from \`runOutCreditedFielder\`): ${rule.sentence} Spec §5.6 (commissioner decision, 2026-11-26) credits the first-named fielder, who is \`catch_stump_player_id\` in Sportmonks (FIELD_MAP §5.2).`,
     '',
     `Sample of ${sample.length} two-fielder run-outs (of ${twoFielder.length}) for the manual ESPNcricinfo check. \`catch_stump_player_id\` is the first fielder, \`runout_by_id\` the second:`,
     '',

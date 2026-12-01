@@ -89,9 +89,11 @@ describe('fieldMap', () => {
     expect(() => phaseOfScoreboard('S0')).toThrow();
   });
 
-  it('credits a run-out to runout_by_id only (spec §5.6, FIELD_MAP §5.2)', () => {
-    expect(runOutCreditedFielder({ runout_by_id: 662, catch_stump_player_id: 3806 })).toBe('662');
-    expect(runOutCreditedFielder({ runout_by_id: null, catch_stump_player_id: 227 })).toBeNull();
+  it('credits the first-named fielder (spec §5.6, 2026-11-26)', () => {
+    expect(runOutCreditedFielder({ runout_by_id: 662, catch_stump_player_id: 3806 })).toBe('3806');
+    expect(runOutCreditedFielder({ runout_by_id: null, catch_stump_player_id: 227 })).toBe('227');
+    expect(runOutCreditedFielder({ runout_by_id: 662, catch_stump_player_id: null })).toBe('662');
+    expect(runOutCreditedFielder({ runout_by_id: null, catch_stump_player_id: null })).toBeNull();
   });
 });
 
@@ -163,13 +165,16 @@ describe('battingAndFielding: golden cases', () => {
 
   it('m32: Super Over fielding lands in the Super Over phase; uninvolved players have superOver null', () => {
     const { players } = battingAndFielding(m32, catalog);
-    // Starc (36): caught Jaiswal in S2; runout_by_id on both S3 run-outs (spec-literal credit).
+    // Starc (36): caught Jaiswal in S2; second-named (runout_by_id) on both S3 run-outs, so 0 (spec §5.6).
+    // That leaves him no Super Over batting or fielding; his Super Over bowling is added by normalizeFixture.
     expect(player(players, '36').regulation.fielding).toEqual({ catches: 1, stumpings: 0, runOuts: 0 });
-    expect(player(players, '36').superOver?.fielding).toEqual({ catches: 0, stumpings: 0, runOuts: 2 });
-    expect(player(players, '36').superOver?.batting).toBeNull();
-    // KL Rahul (47): runout_by_id for Jurel in S2; only catch_stump_player_id (uncredited) on Parag's S3 run-out.
-    expect(player(players, '47').regulation.fielding.runOuts).toBe(1);
-    expect(player(players, '47').superOver?.fielding).toEqual(zeroFielding);
+    expect(player(players, '36').superOver).toBeNull();
+    // KL Rahul (47): second-named for Jurel in S2 (Axar Patel 815 is first); first-named on Parag's S3 run-out.
+    expect(player(players, '47').regulation.fielding.runOuts).toBe(0);
+    expect(player(players, '815').regulation.fielding.runOuts).toBe(1);
+    expect(player(players, '47').superOver?.fielding).toEqual({ catches: 0, stumpings: 0, runOuts: 1 });
+    // Fraser-McGurk (4949): first-named on Jaiswal's S3 run-out.
+    expect(player(players, '4949').superOver?.fielding).toEqual({ catches: 0, stumpings: 0, runOuts: 1 });
     // Sanju Samson (2900): retired hurt in S2, no Super Over involvement.
     expect(player(players, '2900').regulation.batting?.dismissal).toBe('retired_hurt');
     expect(player(players, '2900').superOver).toBeNull();
@@ -277,23 +282,18 @@ describe('battingAndFielding: synthetic variants', () => {
 });
 
 describe('battingAndFielding: fielding sample (m29)', () => {
-  it('two-fielder run-outs credit runout_by_id; one-fielder run-out is flagged with nobody credited', () => {
+  it('each run-out credits the first-named fielder (spec §5.6, 2026-11-26); nothing is flagged', () => {
     const { players, flags } = battingAndFielding(m29, catalog);
-    // Rickelton (662): runout_by_id on Ashutosh and Kuldeep (Run Out (Sub)); stumped Vipraj Nigam.
-    expect(player(players, '662').regulation.fielding).toEqual({ catches: 0, stumpings: 1, runOuts: 2 });
-    // Will Jacks (3806) threw for Ashutosh: catch_stump_player_id, not credited. He caught Fraser-McGurk.
-    expect(player(players, '3806').regulation.fielding).toEqual({ catches: 1, stumpings: 0, runOuts: 0 });
-    // Raj Angad Bawa (35051), the substitute in Kuldeep's Run Out (Sub): not credited.
-    expect(player(players, '35051').regulation.fielding).toEqual(zeroFielding);
+    // Rickelton (662): second-named (runout_by_id) on Ashutosh and Kuldeep, so no run-outs; stumped Vipraj Nigam.
+    expect(player(players, '662').regulation.fielding).toEqual({ catches: 0, stumpings: 1, runOuts: 0 });
+    // Will Jacks (3806) threw for Ashutosh: first-named (catch_stump_player_id). He also caught Fraser-McGurk.
+    expect(player(players, '3806').regulation.fielding).toEqual({ catches: 1, stumpings: 0, runOuts: 1 });
+    // Raj Angad Bawa (35051), the substitute first-named in Kuldeep's Run Out (Sub).
+    expect(player(players, '35051').regulation.fielding).toEqual({ catches: 0, stumpings: 0, runOuts: 1 });
     // Mohit Sharma (2348): single-fielder run-out by Santner (227), runout_by_id null.
-    expect(player(players, '227').regulation.fielding.runOuts).toBe(0);
-    const missing = flags.filter((f) => f.code === 'runout_fielder_missing');
-    expect(missing).toHaveLength(1);
-    expect(missing[0]).toMatchObject({ fixtureId: '65571', playerId: '2348' });
-    expect(missing[0]!.detail).toMatch(/227/);
-    expect(missing[0]!.detail).toMatch(/S2/);
-    expect(player(players, '2348').flags).toEqual(missing);
-    expect(flags).toHaveLength(1);
+    expect(player(players, '227').regulation.fielding.runOuts).toBe(1);
+    expect(player(players, '2348').flags).toEqual([]);
+    expect(flags).toEqual([]);
   });
 
   it('caught and bowled: KL Rahul c & b Karn Sharma; the catch goes to the bowler', () => {
