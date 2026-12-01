@@ -100,7 +100,9 @@ describe('importCricsheet', () => {
         withBatting: 2,
         withBallByBall: 2,
         superOverFixtures: 0,
-        flagsByCode: { runout_fielder_missing: 3 },
+        // m29: Ashutosh Sharma and Kuldeep Yadav name two fielders each (flagged); Mohit Sharma's single-fielder
+        // run-out (Santner) is credited (spec §5.6). m64 has no run-outs.
+        flagsByCode: { runout_fielder_missing: 2 },
       },
     ]);
     expect(result.coverage).toEqual(coverage);

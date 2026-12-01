@@ -146,11 +146,16 @@ describe('buildGateReport', () => {
 describe('Gate 1 run-out rule text', () => {
   it('is read from runOutCreditedFielder, not hard-coded', async () => {
     const g1 = (await buildGateReport({ historyDir, recordingsDir, archive })).split(/^## Gate 1\b/m)[1]!.split(/^## Gate 2\b/m)[0]!;
-    expect(g1).toContain('(`runOutCreditedFielder`: `runout_by_id` only)');
+    // Spec §5.6 (2026-11-26): the first-named fielder, catch_stump_player_id, else runout_by_id.
+    expect(g1).toContain('(`runOutCreditedFielder`: `catch_stump_player_id`, else `runout_by_id`)');
     expect(g1).toContain(
-      'Current rule (read from `runOutCreditedFielder`): with both ids the credited fielder is `runout_by_id`; a lone `catch_stump_player_id` is not credited; a lone `runout_by_id` is credited.',
+      'Current rule (read from `runOutCreditedFielder`): with both ids the credited fielder is `catch_stump_player_id`; a lone `catch_stump_player_id` is credited; a lone `runout_by_id` is credited.',
     );
-    // The commissioner's possible change (FIELD_MAP §5.2): fall back to catch_stump_player_id.
+    expect(g1).toContain(
+      'Spec §5.6 (commissioner decision, 2026-11-26) credits the first-named fielder, who is `catch_stump_player_id` in Sportmonks (FIELD_MAP §5.2).',
+    );
+    expect(g1).not.toContain('pending commissioner decision');
+    // A different rule (option (b) in the verification report, not chosen) is described differently.
     const fallback = describeRunOutRule((r) => (r.runout_by_id ?? r.catch_stump_player_id)?.toString() ?? null);
     expect(fallback.short).toBe('`runout_by_id`, else `catch_stump_player_id`');
     expect(fallback.sentence).toContain('a lone `catch_stump_player_id` is credited;');

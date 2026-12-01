@@ -81,10 +81,10 @@ describe('normalizeFixture', () => {
     expect(n.flags).toEqual([]);
   });
 
-  it('real fixtures carry only the known Task 7 flag (m29 single-fielder run-out)', () => {
+  it('real fixtures carry no flags (every run-out in them names a fielder, spec §5.6)', () => {
     for (const [name, body] of Object.entries(ALL)) {
       const codes = normalizeFixture(body, catalog).flags.map((f) => f.code);
-      expect([name, codes]).toEqual([name, name === 'm29' ? ['runout_fielder_missing'] : []]);
+      expect([name, codes]).toEqual([name, []]);
     }
   });
 

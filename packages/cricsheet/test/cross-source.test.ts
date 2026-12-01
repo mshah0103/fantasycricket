@@ -65,20 +65,30 @@ describe('cross-source: Cricsheet vs Sportmonks, same engine', () => {
     expect(applied.meta).toMatchObject({ localTeamId: '1979', visitorTeamId: '1976' });
   });
 
-  it('m29 (fielding sample): totals equal except Rickelton, whose two run-outs only Sportmonks credits', () => {
-    const { csFixture, linked, unresolved, diffs } = crossCheck('1473466.json', '1473466', 'ipl2025-fielding-sample.json');
+  it('m29 (fielding sample): totals equal except Jacks and Bawa, whose run-outs only Sportmonks credits', () => {
+    const { csFixture, applied, linked, unresolved, diffs } = crossCheck('1473466.json', '1473466', 'ipl2025-fielding-sample.json');
     // KL Rahul is "Lokesh Rahul" in Sportmonks: the first initials differ, but he is the only Rahul on Delhi
     // Capitals on both sides, so the same-team surname fallback links him (47), and his total is equal.
     expect(unresolved).toEqual([]);
     expect(linked.size).toBe(25);
-    expect(linked.get(Object.entries(csFixture.playerNames).find(([, n]) => n === 'KL Rahul')![0])).toBe('47');
-    // Task 12 ruling: Cricsheet's fielder order cannot say which fielder Sportmonks credits, so no Cricsheet
-    // run-out is credited (runout_fielder_missing). Sportmonks credits runout_by_id: Rickelton (662) for
-    // Ashutosh Sharma and Kuldeep Yadav, 2 x 8 points = 16 points = 32 half-points. Any other difference is a bug.
-    expect(diffs.map(({ player, smId, sportmonks, cricsheet }) => ({ player, smId, delta: sportmonks - cricsheet }))).toEqual([
-      { player: 'RD Rickelton', smId: '662', delta: 32 },
+    const csIdOf = (name: string) => Object.entries(csFixture.playerNames).find(([, n]) => n === name)![0];
+    expect(linked.get(csIdOf('KL Rahul'))).toBe('47');
+    // The substitute Bawa is compared, not skipped: he is linked and has a record on both sides.
+    expect(linked.get(csIdOf('RA Bawa'))).toBe('35051');
+    expect(applied.players.some((p) => p.playerId === '35051')).toBe(true);
+    // Spec §5.6 (2026-11-26): the first-named fielder is credited. Sportmonks names Jacks (3806) first for
+    // Ashutosh Sharma and Bawa (35051, sub) first for Kuldeep Yadav, and credits each one run-out: 8 points =
+    // 16 half-points. Cricsheet names two fielders on both, in an order that can't say who was first, so it
+    // flags them and credits nobody. Santner's single-fielder run-out (Mohit Sharma) is credited by both, and
+    // Rickelton (second-named twice) by neither. Any other difference is a bug.
+    const byPlayer = [...diffs].sort((a, b) => a.player.localeCompare(b.player));
+    expect(byPlayer.map(({ player, smId, sportmonks, cricsheet }) => ({ player, smId, delta: sportmonks - cricsheet }))).toEqual([
+      { player: 'RA Bawa', smId: '35051', delta: 16 },
+      { player: 'WG Jacks', smId: '3806', delta: 16 },
     ]);
-    expect(diffs[0]!.smComponents).toContain('field_runouts=32');
-    expect(diffs[0]!.csComponents).not.toContain('field_runouts');
+    for (const d of byPlayer) {
+      expect(d.smComponents).toContain('field_runouts=16');
+      expect(d.csComponents).not.toContain('field_runouts');
+    }
   });
 });

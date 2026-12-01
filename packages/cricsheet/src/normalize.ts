@@ -100,10 +100,10 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The run-out credit rule shared with Sportmonks (`runOutCreditedFielder`, spec §5.6, FIELD_MAP §5.2).
- * Cricsheet has no `runout_by_id`, and its fielder order is not Sportmonks' (Task 12 ruling, based on the
- * gate 1 cross-check), so: exactly one fielder -> `catch_stump_player_id`; two or more -> neither (their order
- * cannot say whom Sportmonks credits); none -> neither. Sportmonks ids are numbers, so the fielder's 1-based
- * position stands in for it and is mapped back. Never picks between fielders.
+ * Cricsheet has no `runout_by_id`, and its fielder order is not Cricinfo's or Sportmonks' (Task 12 ruling, based
+ * on the gate 1 cross-check), so: exactly one fielder -> `catch_stump_player_id` (credited); two or more ->
+ * neither, flagged (their order cannot say who was named first); none -> neither. Sportmonks ids are numbers,
+ * so the fielder's 1-based position stands in for it and is mapped back. Never picks between fielders.
  */
 function creditedRunOutFielder(fielderIds: (string | null)[]): string | null {
   const only = fielderIds.length === 1 && fielderIds[0] !== null ? 1 : null;
@@ -289,7 +289,7 @@ export function normalizeCricsheetMatch(json: unknown, opts: NormalizeCricsheetO
               const named = fielders.map((f) => `${f.name ?? '(unnamed)'}${f.sub ? ' (substitute)' : ''}`).join(', ');
               flag(
                 'runout_fielder_missing',
-                `${what}; Cricsheet names ${named || 'no fielder'}; not credited (Cricsheet has no runout_by equivalent and its fielder order is unreliable; Task 12 ruling)`,
+                `${what}; Cricsheet names ${named || 'no fielder'}; not credited (${named ? "Cricsheet's fielder order can't say who was named first" : 'no fielder to credit'}; spec §5.6)`,
                 out.playerId,
               );
             }

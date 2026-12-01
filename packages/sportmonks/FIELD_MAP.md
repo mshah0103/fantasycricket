@@ -32,7 +32,7 @@ The normalizer (plan Tasks 7–8) is built from this file. Every path below is i
 | 1 | Batting: runs, balls, fours, sixes | `data.batting[].score`, `.ball`, `.four_x`, `.six_x` | m64 (Marsh 117/64/10/8) |
 | 2 | Dismissal on a batting record | `data.batting[].score_id` → `/scores` catalog `name`. `wicket_id` is always equal to `score_id`. Names and their `DismissalKind`: §4 | m64 (Marsh `54` `Catch Out`), m69 (Inglis `83` `LBW OUT`), all 2025 |
 | 3 | Catch / stumping fielder | `data.batting[].catch_stump_player_id` | m69 (Inglis catch), m64 |
-| 4 | Run-out fielder | Spec: `data.batting[].runout_by_id` (the `runoutby` relation). **This is null for single-fielder run-outs.** That fielder is in `catch_stump_player_id`. Gate 1 fails as written (§5.2). | m29 |
+| 4 | Run-out fielder | Spec §5.6 (2026-11-26): the first-named fielder, `data.batting[].catch_stump_player_id`, else `runout_by_id`. `runout_by_id` **is null for single-fielder run-outs** and before 2021 (§5.2). | m29 |
 | 5 | Substitute catches / run-outs | Score names carry `(Sub)` (`Catch Out (Sub)`, `Run Out (Sub)`, `Stump Out (Sub)`). The substitute's player id **is given** in `catch_stump_player_id`, and he is in `data.lineup[]` with `lineup.substitution: true`. | m64, m63, m29 |
 | 6 | Scoreboard codes | Regulation is `"S1"`, `"S2"`. Super Over is `"S3"`, `"S4"`. These apply to batting, bowling, balls and scoreboards. `runs[].inning` 1–4 maps to `S1`–`S4`. | m32 |
 | 7 | Ball: batter runs, wides, no-balls, byes, leg-byes, wickets | `data.balls[].score{runs,four,six,bye,leg_bye,noball,noball_runs,is_wicket,ball,out,name}`. Rules: §6 | m32, m69 |
@@ -180,9 +180,9 @@ The `/scores` catalog body is `{ data: [{ id, name, runs, four, six, bye, leg_by
 - The same id appears on the wicket ball as `data.balls[].catchstump_id`. Ball and batting fielder ids agree on 865 of 866 wicket balls in 2025. The exception is 65546 S2 16.1: the ball says `null` and the batting record says `7389`. The batting record is the more complete source.
 - Older seasons have caught records with no fielder (2013: 5, 2014: 2, 2015: 3, 2017: 2, 2018: 7, 2019: 3, 2024: 2 [58346, 58370], 2026: 1 [69649]). These must be flagged, never inferred. 2025 has none.
 
-### 5.2 Run-out fielder (gate 1): the data does not match the spec
+### 5.2 Run-out fielder (gate 1): first-named fielder (decided 2026-11-26)
 
-- **Spec §5.6:** "Only the credited fielder scores a run-out. In Sportmonks this is the `runoutby` relation on the dismissed batter's batting record." That relation is the field `data.batting[].runout_by_id`. On the ball it is `data.balls[].runout_by_id`.
+- **Spec §5.6 (commissioner decision, 2026-11-26):** only the first fielder named in the dismissal scores the run-out. In Sportmonks that is `data.batting[].catch_stump_player_id`; if it is null, `data.batting[].runout_by_id`. A second named fielder (`runout_by_id` when both are set) gets 0. If both are null, nobody is credited and the run-out is flagged `runout_fielder_missing`. The rule lives in one function, `runOutCreditedFielder` (`src/fieldMap.ts`). (The spec before this decision credited the `runoutby` relation, i.e. `runout_by_id`; on the ball it is `data.balls[].runout_by_id`.)
 - **What the data shows (2025, 39 run-outs, 2 of them in the Super Over):**
 
 | Shape | Count | `catch_stump_player_id` | `runout_by_id` | Example (m29) |
@@ -194,15 +194,13 @@ The `/scores` catalog body is `{ data: [{ id, name, runs, four, six, bye, leg_by
 
 - `catch_stump_player_id` and `runout_by_id` are never the same player. All named fielders are in the lineup.
 - **All seasons (780 run-outs):** `runout_by_id` is **never** set in 2013–2020 (486 run-outs). From 2021 it is set only on two-fielder run-outs: 10/46, 35/61, 33/55, 29/52, 22/39 and 18/41 for 2021–2026. `catch_stump_player_id` is set on 773/780. The other 7 (2013: 1, 2017: 1, 2018: 4, 2021: 1) have no fielder at all.
-- **Following the spec (what Task 7 implements unless the commissioner rules otherwise):**
-  - Credit the run-out to `runout_by_id`.
-  - When it is `null`, add a `runout_fielder_missing` flag. Put the `catch_stump_player_id` value in the flag detail for the commissioner. Do not credit it.
-  - Effect in 2025: 17 of 39 run-outs flagged. All 486 run-outs from 2013–2020 flagged.
-  - In two-fielder run-outs, the keeper or bowler who broke the stumps gets the 8 points and the thrower gets 0.
-  - In m29 this gives: Rickelton +2 run-outs (Ashutosh and Kuldeep), and a flag for Mohit Sharma (Santner).
-- **Gate 1 verdict:** it fails as written. `runoutby` does not identify a fielder for every run-out.
-  - Fallback (§12.3): the commissioner confirms run-out credit per dismissal, and every run-out missing a fielder is flagged.
-  - **Commissioner decision needed:** whether a lone `catch_stump_player_id` on a run-out counts as "the fielder credited by the source". That would clear the 17 + 486 flags. Also decide which of the two fielders in a two-fielder run-out is credited, and whether Cricsheet (§12.1) should follow the same choice.
+- **Order check (verification report, gate 1 manual check):** in 13 of 13 two-fielder run-outs checked against ESPNcricinfo, `catch_stump_player_id` is Cricinfo's first-named fielder and `runout_by_id` the second.
+- **The decided rule applied:**
+  - Every run-out that names a fielder is credited: 773 of 780 in 2013–2026. Only the 7 with no fielder at all are flagged `runout_fielder_missing`.
+  - In two-fielder run-outs the first-named fielder (normally the thrower) gets the 8 points, and the keeper or bowler at the stumps gets 0.
+  - In m29 this gives: Will Jacks +1 run-out (Ashutosh Sharma), Raj Angad Bawa (sub) +1 (Kuldeep Yadav), Mitchell Santner +1 (Mohit Sharma). Ryan Rickelton gets none. No flags.
+- **Cricsheet (2008–2012, §12.1):** Cricsheet's fielder order is unreliable, so its import maps a single fielder to the `catch_stump_player_id` slot and two or more fielders to both null. Under the rule above, single-fielder run-outs are credited and multi-fielder run-outs stay flagged for commissioner correction.
+- **Gate 1 verdict:** met under the revised spec. The 7 run-outs with no named fielder are flagged, and the commissioner corrects them with the stat-correction tool (§12.3 fallback).
 
 ### 5.3 Substitute fielders (gate 2): met for 2025
 
@@ -210,7 +208,7 @@ The `/scores` catalog body is `{ data: [{ id, name, runs, four, six, bye, leg_by
 - **2025:** 13 substitute dismissals. All 13 have `catch_stump_player_id` set, and all 13 ids are in `data.lineup[]` with `lineup.substitution: true`:
   - 12 × `Catch Out (Sub)`: 65546, 65550, 65557, 65558, 65569, 65575, 65577, 65595, m64 ×2 (Ravi Bishnoi 9459), m63 (Raj Angad Bawa 35051) and 66242.
   - 1 × `Run Out (Sub)`: m29 Kuldeep Yadav. `catch_stump_player_id` 35051 Raj Angad Bawa (sub), `runout_by_id` 662 Rickelton (not a sub).
-- Under the spec-literal rule in §5.2, the m29 sub run-out is credited to Rickelton, and the substitute (Bawa) gets nothing.
+- Under the decided rule (§5.2), the m29 sub run-out is credited to the substitute, Bawa, the first-named fielder. Rickelton gets 0.
 - **All seasons:** 183 substitute dismissals. 181 name the substitute, and he is in the lineup. The 2 without an id are in 2019 fixture 10007 (two `Catch Out (Sub)`). These get `sub_fielder_unidentified`.
 - **Substitute not in the lineup:** this never occurs in 2025. Every id used in `batting`, `bowling` and `balls` (batters, bowlers, fielders, non-strikers) is in that fixture's `lineup`, with 0 exceptions across 74 fixtures. Task 7's synthetic `999999` case is still the right guard.
 
@@ -358,14 +356,13 @@ Source values come from the exported fixtures. Card values and ball-derived valu
 - **Two Super Over run-outs:**
   - Parag: `catch_stump_player_id` 47 KL Rahul, `runout_by_id` 36 Starc.
   - Jaiswal: `catch_stump_player_id` 4949 Fraser-McGurk, `runout_by_id` 36 Starc.
-- Under the spec-literal rule (§5.2), Starc gets 2 Super Over run-outs. Under a `catch_stump_player_id` rule, Rahul and Fraser-McGurk get one each.
-- If a golden test asserts on Super Over fielding, it needs the §5.2 decision first.
+- Under the decided rule (§5.2), KL Rahul and Fraser-McGurk get one Super Over run-out each, and Starc gets 0.
 
 ---
 
 ## 11. Surprises that change normalizer rules
 
-1. **Run-out credit (gate 1).** `runout_by_id` is the second, stump-end fielder, and it is `null` for every single-fielder run-out. It is also `null` for every run-out from 2013–2020. See §5.2: following the spec flags 17 run-outs in 2025 and 486 in 2013–2020. **Needs a commissioner decision.**
+1. **Run-out credit (gate 1).** `runout_by_id` is the second, stump-end fielder, and it is `null` for every single-fielder run-out. It is also `null` for every run-out from 2013–2020. Crediting `runout_by_id` would have flagged 17 run-outs in 2025 and 486 in 2013–2020. **Decided 2026-11-26:** the first-named fielder, `catch_stump_player_id`, else `runout_by_id` (§5.2).
 2. **Bowling card `wide` is wide runs.** The card fallback cannot give per-delivery wide penalties. When reconciling, compare card `wide` with wide runs (§7).
 3. **Caught and bowled is not a score name.** Derive it from `catch_stump_player_id === bowling_player_id` (21 in 2025). Bowled is `Clean Bowled` (79). The catalog's `Bowled` (58) is never used.
 4. **Wides have no flag.** Identify them by `score.ball === false` plus the name containing `Wide` (§6.2). `score.ball` is `true` for no-balls, so a legal ball is "not a wide and `noball === 0`", not `score.ball`.
