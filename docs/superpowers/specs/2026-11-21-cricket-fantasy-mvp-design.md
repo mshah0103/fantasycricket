@@ -1,7 +1,7 @@
 # Cricket Fantasy League — MVP Design
 
 - **Date:** 2026-11-21
-- **Status:** Approved by the commissioner, 2026-11-23
+- **Status:** Approved by the commissioner, 2026-11-23. Revised 2026-11-25 (UI concepts) and 2026-11-26 (Sportmonks verification findings, sections 5.6 and 7.2)
 - **Scoring rules version:** `t20-v0.7` (supersedes `t20-sim-v0.6` in `CRICKET_FANTASY_RULES_AND_HANDOFF.md`, revision 1.0)
 - **Background:** `CRICKET_FANTASY_RULES_AND_HANDOFF.md` holds the research history, simulations, and the v0.6 rules. Where this document and the handoff disagree, this document wins.
 
@@ -48,7 +48,7 @@ The data model should still be scoped by league and season, so a second league o
 ### Anti-goals (would make it a failure even if it technically works)
 
 - A score that can't be explained point by point from its breakdown.
-- Anyone being able to move, drop, or trade a locked player.
+- Anyone being able to move or trade a locked player, or take one off a roster, before his gameweek closes. (A drop can be queued; see section 7.4.)
 - A final score changing silently. Changes after a gameweek is final happen only through an explicit, logged commissioner reopen.
 - Missing or unparseable source data being treated as zero without a visible flag.
 - The commissioner having to compute or reconcile anything by hand during normal operation.
@@ -92,7 +92,7 @@ A player's gameweek score is the sum of his match scores for the matches in that
 
 **Changes from v0.6:**
 
-1. A run-out awards 8 points only to the single fielder credited by the data source. Assisting fielders get 0.
+1. A run-out awards 8 points to one fielder only: the first fielder named in the dismissal (section 5.6). Any other fielder gets 0.
 2. Wide and no-ball penalties apply per delivery, not per extra run.
 3. Substitute fielders score their catches and run-outs.
 4. Partial-play no-results, washouts, and postponed matches are handled as in section 5.8.
@@ -189,9 +189,13 @@ Economy = `6 × regulation runs conceded / regulation legal balls`. It applies o
 |---|---:|
 | Catch (including caught and bowled) | +4 |
 | Stumping | +8 |
-| Run-out, to the single fielder credited by the source | +8 |
+| Run-out, to the first-named fielder only (see below) | +8 |
 
-- Only the credited fielder scores a run-out. In Sportmonks this is the `runoutby` relation on the dismissed batter's batting record.
+- **Run-out credit (commissioner decision, 2026-11-26):** Only one fielder scores a run-out: the first fielder named in the dismissal, normally the one who fielded and threw. ESPNcricinfo writes `run out (A/B)`, and A scores.
+  - In Sportmonks this is `catch_stump_player_id` on the dismissed batter's batting record. If that is empty, `runout_by_id` is used.
+  - A second named fielder (`runout_by_id` when both are present, normally the one at the stumps) gets 0.
+  - The verification report (gate 1) found that Sportmonks stores the fielders in Cricinfo's order in 13 of 13 checked run-outs, and that `runout_by_id` is empty on every single-fielder run-out and on every run-out in 2013–2020.
+  - Cricsheet seasons (2008–2012): Cricsheet's fielder order is unreliable (reversed against Cricinfo in 10 of 19 checked cases). A single-fielder run-out is credited to that fielder. A multi-fielder run-out is flagged for commissioner correction, never attributed by order.
 - Substitute fielders score catches and run-outs when the source identifies them. A substitute's fielding points count for whichever manager started him that gameweek.
 - If a dismissal's fielder is missing from the source, record and flag it as missing data. Never assign it to someone by inference, and never silently score it as zero.
 
@@ -220,7 +224,7 @@ The first three come from real 2025 matches in the handoff and are unaffected by
 | Inglis, IPL 2025 match 69: 73 off 42, 9×4, 3×6, 1 catch | 36.5 + 9 + 4.5 + 3 + 3 SR (173.8) + 4 | 60.0 |
 | Bumrah, IPL 2025 match 63: 3/12, 20 legal balls, 12 dots | 45 + 4 milestone + 6 dots + 7 econ (3.6) | 62.0 |
 | Constructed: 24 legal balls, 30 conceded including one 5-wide delivery, one 1-wide delivery, and one no-ball; 1 caught wicket; 8 dots | 15 + 4 dots + 2 econ (7.5) − 2 (two wide deliveries) − 2 (one no-ball) | 17.0 (v0.6 per-run rule would give 13.0) |
-| Constructed: two-fielder run-out, source credits fielder X | X +8. Other fielder 0. Bowler 0 wicket points. Bowler +0.5 if no run was completed on a legal ball. | — |
+| Constructed: two-fielder run-out, fielder X named first | X +8. Other fielder 0. Bowler 0 wicket points. Bowler +0.5 if no run was completed on a legal ball. | — |
 | Constructed: 7 Super Over runs including one four, by a batter with 48 regulation runs | Regulation milestone stays +2. Super Over adds 3.5 + 1. | +4.5 added |
 | Constructed: over with 6 legal balls, 2 leg-byes, nothing else | Maiden +10. 4 dots +2. The leg-bye balls are not dots. | 12.0 |
 
@@ -268,7 +272,12 @@ The first three come from real 2025 matches in the handoff and are unaffected by
 
 ### 7.2 Positions
 
-- Positions come from Sportmonks, which has exactly four: Batsman → BAT, Bowler → BWL, Wicketkeeper → WK, Allrounder → ALL.
+- Positions come from Sportmonks. It has eight position values, mapped to the league's four **(commissioner decision, 2026-11-26)**:
+  - Wicketkeeper → WK
+  - Batsman, Top Order Batter, Middle Order Batter → BAT
+  - Allrounder, Batting Allrounder, Bowling Allrounder → ALL
+  - Bowler → BWL
+- The mapping stands for now. The commissioner reviews positions during auction prep and adjusts individual players by hand (logged).
 - One position per player, fixed for the season unless the commissioner overrides it (logged).
 - If Sportmonks lacks a position for a player, the commissioner sets it, using the franchise's official squad page as the reference.
 
@@ -279,6 +288,7 @@ The first three come from real 2025 matches in the handoff and are unaffected by
 - A player's franchise for fixture purposes comes from the season squad.
 - **Mid-season replacements (my call):** There is no automatic transfer to the manager who owns the injured player. A newly synced player goes on waivers until the first daily run at least 12 hours after he appears, then becomes a free agent. This way nobody gains from being online when the sync runs.
 - **Players who leave a squad (my call):** A rostered player who leaves his IPL squad stays on his fantasy roster, scoring 0 unless he plays, until his manager drops him. The UI marks him "not in squad".
+- **Player photos (commissioner decision, 2026-11-25):** Headshots come from Sportmonks player images. A player with no image gets a neutral silhouette.
 - **Manual adds:** If the commissioner adds a player by hand before Sportmonks has him, the commissioner can later link that player to his Sportmonks record. This is data cleanup only, with no fantasy effect.
 
 ### 7.4 Lineups and locks
@@ -290,7 +300,12 @@ The first three come from real 2025 matches in the handoff and are unaffected by
 - **Lock time:** The fixture's scheduled start (`starting_at`), or earlier if Sportmonks reports the fixture live. A rain delay does not unlock **(my call)**.
 - **Swaps:** Allowed between two unlocked players, subject to slot eligibility. The app prevents illegal placements.
 - **Scoring:** A starter's gameweek points are the sum of all his fixtures in that gameweek, because he stays locked in the starting slot. A player on the bench at lock contributes 0 for the whole gameweek, even if he has two fixtures.
-- **Locked players** cannot be dropped or traded until the gameweek they are locked in has closed (section 10).
+- **Locked players** cannot be moved or traded until the gameweek they are locked in has closed (section 10).
+- **Dropping a locked player (commissioner decision, 2026-11-25):** A manager may drop a locked player at any time. The drop is queued, not immediate:
+  - He stays in his slot for the rest of that gameweek, and his points count under the normal rules.
+  - The drop takes effect in the first 03:00 run after every gameweek he is locked in has closed (section 10.2). From then on he is on waivers (section 9).
+  - The change shows in the week it applies to. In the current gameweek the UI marks him "Leaving after GW N". From GW N+1 his roster spot is open and his lineup slot is empty.
+  - The manager can cancel a queued drop until it processes. A player with a queued drop can't be traded or named as a drop elsewhere until the drop is cancelled **(my call)**.
 - **Mid-week additions:** A player added after his first fixture of the gameweek has started lands on the bench, already locked for that gameweek.
 - **Playing XI display:** Once Sportmonks publishes lineups (around the toss), rosters show whether each player is in his team's XI (including impact substitutes), so managers can swap unlocked players.
 
@@ -324,7 +339,7 @@ The first three come from real 2025 matches in the handoff and are unaffected by
 - **Blind claims:** A manager submits claims (player, bid, optional player to drop). The drop must be unlocked when the run processes.
 - **Processing order:** All claims are processed in descending bid order. Each is revalidated against current budget, roster size, and lock state. Losing or invalid claims fail with a stated reason.
 - **Tied bids:** The team with the lower win percentage wins, then the lower PF. Before any results exist, ties use a random order fixed at draft time **(my call)**.
-- **Dropped players:** They go on waivers until the first daily run at least 12 hours after the drop **(my call)**.
+- **Dropped players:** They go on waivers until the first daily run at least 12 hours after the drop **(my call)**. For a queued drop of a locked player (section 7.4), the clock starts when the drop takes effect.
 - **Free agents:** After a run, unclaimed players are free agents and can be added instantly, first come first served. A drop is required if the roster is full, and the dropped player must be unlocked. A free agent whose gameweek fixture has already started can be added but arrives locked on the bench (section 7.4).
 - **Playoffs:** Waivers stay open for all teams during the playoffs **(my call)**.
 
@@ -355,10 +370,11 @@ The first three come from real 2025 matches in the handoff and are unaffected by
 **Order of the daily 03:00 run (my call):**
 
 1. Close any gameweeks that are due, and settle matchups and standings.
-2. Process trades.
-3. Process waivers.
+2. Process queued drops whose locks have now released (section 7.4).
+3. Process trades.
+4. Process waivers.
 
-Closing first releases the locks that trades and drops were waiting on, so they process in the same run. Waiver tie-breaks use the standings just updated.
+Closing first releases the locks that trades and drops were waiting on, so they process in the same run. A spot freed by a queued drop is available to that team's waiver claims in the same run. Waiver tie-breaks use the standings just updated.
 
 A trade can still wait more than one cycle only in one rare case: one of its players has already locked in the next gameweek before the previous one closed (a split double-header).
 
@@ -413,7 +429,7 @@ Gameweeks can overlap. When a double-header is split across two gameweeks, GW N+
     - Also each season's batting, bowling, and fielding totals, and the player's positional rank that season (section 12.2).
 - **Auction room:** The player list shows each player's season-history numbers. Tapping a player opens the same two views.
 - **Source:** Sportmonks for every season the Major plan includes with full scorecards. For any IPL season it lacks, do a one-time import from Cricsheet, which has every IPL season since 2008, into the same normalized stat records. Cricsheet is not used for anything else.
-- If Cricsheet is used, its run-out credit must follow the same convention Sportmonks uses for `runoutby`. Determine that convention in gate 1.
+- If Cricsheet is used, its run-out credit follows section 5.6: a single fielder is credited, and a multi-fielder run-out is flagged.
 
 ### 12.2 Positional rankings
 
@@ -514,7 +530,7 @@ All actions are logged in the league activity log, visible to every manager.
 - **Worker:** A Node process for scheduled and long-running jobs:
   - Sportmonks squad and fixture sync
   - pre-match, live, and post-match polling
-  - the 03:00 Eastern daily run (gameweek close and settlement, then trades, then waivers, as in section 10.2)
+  - the 03:00 Eastern daily run (gameweek close and settlement, then queued drops, then trades, then waivers, as in section 10.2)
 - **Lock enforcement:** Checked at write time against fixture start and status. It does not depend on a job running on time.
 - **Database:** Postgres 16.
 - **Shared packages:**
@@ -527,7 +543,7 @@ All actions are logged in the league activity log, visible to every manager.
 - **Rules versioning:** Every stored breakdown records the rules version it was computed with.
 - **Testing:**
   - Golden scoring tests (5.9)
-  - Rules-engine tests: locks, swaps, FAAB ordering and ties, trade processing and lock waits, standings and tiebreakers, playoff reseeding
+  - Rules-engine tests: locks, swaps, FAAB ordering and ties, trade processing and lock waits, queued drops, standings and tiebreakers, playoff reseeding
   - Auction concurrency tests
   - Replay-harness tests of a full recorded match through the live pipeline
   - Projection backtest and win-probability sanity tests (12.4)
@@ -566,6 +582,10 @@ ORM and migration tool, UI component library and styling, exact screen layouts a
 ## 18. Decisions log
 
 **Decided by the commissioner in this design session:** private friends league; self-hosted on Unraid; Google OAuth; Sportmonks as the sole live data source; live scores in v1; per-player lock lasting the rest of the gameweek; swaps only between unlocked players; points accumulate over all of a starter's gameweek matches; live auction draft room with commissioner-adjustable timers; 200M budget, 1M steps, 1M minimum; daily blind FAAB with 100M budget, 1M steps, 0 bids allowed; FAAB tradable; trades in v1 with commissioner veto; trade deadline before GW9's first fixture; trades process at the first 03:00 run at least 12 hours after acceptance, and wait for gameweek close when a locked player is involved; 8 starters (WK 1, BAT 2, ALL 1, BWL 2, FLEX 2) + 4 bench, no IR; positions from Sportmonks (official source fallback); ties recorded as ties; standings and playoff ties settled by PF; playoff reseeding; partial-play stats count; a match moved before its gameweek starts follows its new date, and a match not played as scheduled once its gameweek is live scores nothing; corrections allowed until the gameweek ends; domain already on Cloudflare; run-out points to the credited fielder only; wide and no-ball penalties per delivery; substitute fielders score catches and run-outs; no league chat; past data shown with v0.7 breakdowns in Sleeper-style game log and season history views, covering every available IPL season (IPL only); positional rankings; weighted-average projections and matchup win probability in v1; no payments; Approach A; agentic coding.
+
+**Decided by the commissioner on 2026-11-25 (UI concepts):** a locked player can be dropped, with the drop queued until his gameweek closes and shown in the week it applies to; player photos come from Sportmonks.
+
+**Decided by the commissioner on 2026-11-26 (Sportmonks verification findings):** run-out points go to the first-named fielder (`catch_stump_player_id`, else `runout_by_id`), with Cricsheet multi-fielder run-outs flagged; Sportmonks' eight positions map to WK, BAT, ALL and BWL as in section 7.2 for now, with manual adjustments at auction time.
 
 **Carried from the handoff (unchanged):** all point values and bands in section 5 other than the v0.7 changes; Super Over event-only treatment; 12 managers; 14 five-fixture gameweeks; 11-round round robin; six-team playoff with byes for the top two; WK eligible at BAT; no automatic bench replacement.
 
