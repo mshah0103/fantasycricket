@@ -59,6 +59,28 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
 
+  packages/league:
+    dependencies:
+      '@fc/db':
+        specifier: workspace:*
+        version: link:../db
+      '@fc/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fc/sportmonks':
+        specifier: workspace:*
+        version: link:../sportmonks
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(pg@8.23.1)
+      tsx:
+        specifier: ^4.20.0
+        version: 4.23.15
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.5
+
   packages/rules: {}
 
   packages/scoring: {}
