@@ -3,3 +3,6 @@ data/
 .env*
 .superpowers/
 .DS_Store
+.next/
+*.tsbuildinfo
+next-env.d.ts

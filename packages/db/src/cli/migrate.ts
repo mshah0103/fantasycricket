@@ -1,4 +1,4 @@
-import { migrate } from '../client';
+import { migrate } from '../migrate';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
