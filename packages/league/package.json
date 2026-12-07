@@ -15,14 +15,15 @@
   },
   "dependencies": {
     "@fc/db": "workspace:*",
+    "@fc/projections": "workspace:*",
     "@fc/rules": "workspace:*",
     "@fc/sportmonks": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "kysely": "0.29.9",
-    "tsx": "^4.20.0",
-    "@fc/projections": "workspace:*"
+    "tsx": "^4.20.0"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "vitest": "^3.2.7"
   }
 }
