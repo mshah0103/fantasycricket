@@ -125,6 +125,9 @@ importers:
       '@fc/db':
         specifier: workspace:*
         version: link:../db
+      '@fc/projections':
+        specifier: workspace:*
+        version: link:../projections
       '@fc/rules':
         specifier: workspace:*
         version: link:../rules
