@@ -5,3 +5,6 @@ export * from './season';
 export * from './fixtures';
 export * from './schedule';
 export * from './queries';
+export * from './players';
+export * from './ranking';
+export * from './playerQueries';

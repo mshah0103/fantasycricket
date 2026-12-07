@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
-  transpilePackages: ['@fc/db', '@fc/league', '@fc/rules'],
+  transpilePackages: ['@fc/db', '@fc/league', '@fc/rules', '@fc/projections'],
   serverExternalPackages: ['pg'],
 };
 

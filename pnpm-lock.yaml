@@ -23,6 +23,9 @@ importers:
       '@fc/league':
         specifier: workspace:*
         version: link:../../packages/league
+      '@fc/projections':
+        specifier: workspace:*
+        version: link:../../packages/projections
       '@fc/rules':
         specifier: workspace:*
         version: link:../../packages/rules
@@ -125,6 +128,9 @@ importers:
       '@fc/db':
         specifier: workspace:*
         version: link:../db
+      '@fc/projections':
+        specifier: workspace:*
+        version: link:../projections
       '@fc/rules':
         specifier: workspace:*
         version: link:../rules
@@ -137,6 +143,22 @@ importers:
       kysely:
         specifier: 0.29.9
         version: 0.29.9
+      tsx:
+        specifier: ^4.20.0
+        version: 4.23.15
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.5
+
+  packages/projections:
+    dependencies:
+      '@fc/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@fc/sportmonks':
+        specifier: workspace:*
+        version: link:../sportmonks
       tsx:
         specifier: ^4.20.0
         version: 4.23.15
