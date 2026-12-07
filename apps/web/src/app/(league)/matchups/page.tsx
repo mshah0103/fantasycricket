@@ -31,6 +31,7 @@ export default async function MatchupsPage({ searchParams }: { searchParams: Pro
               const mine = myTeam && (m.homeTeamId === myTeam.id || m.awayTeamId === myTeam.id);
               return (
                 <li key={m.id}>
+                  {m.round && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{m.round}</p>}
                   <Link href={`/matchups/${m.id}`} className={`block rounded-lg border p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800 ${mine ? 'border-zinc-900 dark:border-white' : 'border-zinc-200 dark:border-zinc-800'}`}>
                     <div className="flex justify-between gap-2 text-sm">
                       <span className={m.homePoints > m.awayPoints && m.settled ? 'font-semibold' : ''}>{m.homeName}</span>

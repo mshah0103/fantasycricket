@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { fixture, gameweek, jobRun, lineupEntry, matchup, player, playerMatch, seasonPlayer, statCorrection, team, type Db } from '@fc/db';
 import { playerDistribution, winProbability, type SimStarter, type SimTeam } from '@fc/projections';
 import { computeStandings, fixtureGroup, gameweekPhase, liveFixture, NOT_PLAYED_STATUSES } from '@fc/rules';
@@ -9,6 +9,7 @@ import { projectionModel } from './playerQueries';
 import { getSeason } from './season';
 import { inTx } from './tx';
 import { reapplyFixtureCorrections } from './corrections';
+import { advancePlayoffs } from './playoffs';
 
 /** One player's scored line from a poll (the worker normalizes and scores with @fc/sportmonks and @fc/scoring). */
 export interface PolledPlayerMatch {
@@ -190,7 +191,7 @@ export async function closeGameweek(db: Db, actor: Actor, gameweekId: number, no
   if (ctx.gw.state === 'final') throw new LeagueError(`GW${ctx.gw.number} is already final`);
   const early = ctx.gw.state !== 'awaiting_close';
   const { scores } = await gameweekTeamScores(db, gameweekId);
-  return inTx(db, async (tx) => {
+  const out = await inTx(db, async (tx) => {
     const ids = ctx.fixtures.map((f) => f.sportmonksId);
     if (ids.length) await tx.update(playerMatch).set({ final: true }).where(inArray(playerMatch.fixtureSmId, ids));
     const ms = await tx.select().from(matchup).where(and(eq(matchup.seasonId, ctx.gw.seasonId), eq(matchup.gameweekNumber, ctx.gw.number)));
@@ -211,6 +212,8 @@ export async function closeGameweek(db: Db, actor: Actor, gameweekId: number, no
     });
     return { matchups: ms.length };
   });
+  await advancePlayoffs(db, ctx.gw.seasonId);
+  return out;
 }
 
 /** Reopens a final gameweek (spec §10.2): logged with a reason; closing again re-settles. */
@@ -219,7 +222,7 @@ export async function reopenGameweek(db: Db, actor: Actor, gameweekId: number, r
   requireCommissioner(actor, ctx.season.leagueId);
   if (ctx.gw.state !== 'final') throw new LeagueError(`GW${ctx.gw.number} isn't final`);
   if (!reason.trim()) throw new LeagueError('A reason is required to reopen a gameweek');
-  return inTx(db, async (tx) => {
+  await inTx(db, async (tx) => {
     await tx.update(gameweek).set({ state: 'awaiting_close', closedAt: null, reopenedAt: now.toISOString() }).where(eq(gameweek.id, gameweekId));
     await tx
       .update(matchup)
@@ -230,6 +233,7 @@ export async function reopenGameweek(db: Db, actor: Actor, gameweekId: number, r
       reason: reason.trim(),
     });
   });
+  await advancePlayoffs(db, ctx.gw.seasonId);
 }
 
 /**
@@ -250,7 +254,8 @@ export async function gameweeksToClose(db: Db, seasonId: number, runTime: Date) 
 /** Standings from settled matchups (spec §6). */
 export async function seasonStandings(db: Db, seasonId: number) {
   const teams = await db.select().from(team).where(eq(team.seasonId, seasonId)).orderBy(asc(team.id));
-  const ms = await db.select().from(matchup).where(and(eq(matchup.seasonId, seasonId), isNotNull(matchup.settledAt)));
+  // Regular season only (spec §6): playoff results don't change the standings.
+  const ms = await db.select().from(matchup).where(and(eq(matchup.seasonId, seasonId), isNotNull(matchup.settledAt), isNull(matchup.round)));
   const rows = computeStandings(
     teams.map((t) => t.id),
     ms.map((m) => ({ homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId, homePoints: m.homePoints ?? 0, awayPoints: m.awayPoints ?? 0 })),

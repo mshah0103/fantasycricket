@@ -44,6 +44,7 @@ export async function gameweekScoreboard(db: Db, seasonId: number, gameweekNumbe
       homePoints: live ? (live.get(m.homeTeamId)?.total ?? 0) : (m.homePoints ?? 0),
       awayPoints: live ? (live.get(m.awayTeamId)?.total ?? 0) : (m.awayPoints ?? 0),
       settled: m.settledAt !== null,
+      round: m.round,
       homeWinProb: m.homeWinProb,
       winProbAt: m.winProbAt,
     })),
