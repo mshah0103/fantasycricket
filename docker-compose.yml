@@ -52,11 +52,25 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL in .env}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in .env}
+      # Only needed when the draft room isn't served through the tunnel's /ws route (e.g. ws://unraid.local:3001/ws).
+      REALTIME_PUBLIC_URL: ${REALTIME_PUBLIC_URL:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     # Reachable on the LAN for testing; the public route is the tunnel below.
     ports:
       - "${FC_WEB_PORT:-3000}:3000"
+
+  # The auction draft's realtime server (spec §14). Route <subdomain>/ws to it in the tunnel.
+  realtime:
+    build: { context: ., target: realtime }
+    image: fantasycricket-realtime
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://fantasy:${POSTGRES_PASSWORD}@postgres:5432/fantasy
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    ports:
+      - "${FC_REALTIME_PORT:-3001}:3001"
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -66,3 +80,4 @@ services:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
     depends_on:
       - web
+      - realtime

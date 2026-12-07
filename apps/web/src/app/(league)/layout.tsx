@@ -10,6 +10,7 @@ export default async function LeagueLayout({ children }: { children: React.React
     { href: '/', label: 'League' },
     { href: '/players', label: 'Players' },
     { href: '/rankings', label: 'Rankings' },
+    { href: '/draft', label: 'Draft' },
     { href: '/schedule', label: 'Schedule' },
     { href: '/activity', label: 'Activity' },
     ...(isCommish ? [{ href: '/commissioner', label: 'Commish' }] : []),

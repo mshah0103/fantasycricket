@@ -60,6 +60,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                   {!p.inSquad && ' · not in squad'}
                   {!p.active && ' · inactive'}
                   {p.lastSeason?.rank ? ` · ${year - 1}: ${p.position} #${p.lastSeason.rank}` : ''}
+                  {` · ${p.owner?.name ?? 'Free agent'}`}
                 </span>
               </span>
               <span className="text-right text-sm">
