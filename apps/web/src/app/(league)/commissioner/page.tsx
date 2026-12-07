@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
-import { franchiseNames, getSeasonSchedule } from '@fc/league';
+import { franchiseNames, getAuction, getSeasonSchedule } from '@fc/league';
+import { TzOffset } from '@/components/tz-offset';
 import { Card } from '@/components/card';
 import { Flash } from '@/components/flash';
 import { LocalTime } from '@/components/local-time';
@@ -7,7 +8,7 @@ import { db } from '@/lib/db';
 import { getViewerLeague } from '@/lib/viewer';
 import {
   assignTeamAction, buildGameweeksAction, coCommissionerAction, generateScheduleAction, inviteAction,
-  publishScheduleAction, reassignFixtureAction, removeMemberAction, renameTeamAction, addPlayerAction,
+  publishScheduleAction, reassignFixtureAction, removeMemberAction, renameTeamAction, addPlayerAction, setupDraftAction,
 } from '../actions';
 import { POSITIONS } from '@/lib/format';
 
@@ -26,6 +27,7 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
   const gameweeks = schedule?.weeks.filter((w) => w.gameweek) ?? [];
   const allFixtures = [...gameweeks.flatMap((w) => w.fixtures.map((f) => ({ f, gw: w.number }))), ...(schedule?.unassignedFixtures.map((f) => ({ f, gw: null })) ?? [])];
   const coCommish = overview.members.find((m) => m.role === 'co_commissioner');
+  const draft = season ? await getAuction(db, season.id) : null;
   const franchises = [...(await franchiseNames(db)).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
   const assigned = new Map(overview.teams.filter((t) => t.memberId).map((t) => [t.memberId!, t.name]));
 
@@ -142,6 +144,28 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
           </select>
           <button className={subtle}>Add player</button>
         </form>
+      </Card>
+
+      <Card title="Auction draft">
+        {draft && draft.state.status !== 'not_started' ? (
+          <p className="text-sm">The draft is {draft.state.status === 'complete' ? 'complete' : 'running'}. Controls are in the <a href="/draft" className="underline">draft room</a>.</p>
+        ) : (
+          <form action={setupDraftAction} className="flex flex-col gap-2 text-sm">
+            <p className="text-zinc-500">
+              Randomizes the nomination order (and the waiver tie-break order used before any results) from a seed.
+              You can redo this until you start the draft from the draft room.
+              {draft && ` Current order seed: set.`}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <label className="flex items-center gap-1">Draft time <input type="datetime-local" name="draftAt" className={input} /></label>
+              <TzOffset />
+              <label className="flex items-center gap-1">Nomination <input name="nominationSeconds" defaultValue={draft?.state.config.nominationSeconds ?? 60} className={`${input} w-16`} />s</label>
+              <label className="flex items-center gap-1">Bid <input name="bidSeconds" defaultValue={draft?.state.config.bidSeconds ?? 15} className={`${input} w-16`} />s</label>
+              <input name="seed" inputMode="numeric" placeholder="seed (optional)" className={`${input} w-36`} />
+            </div>
+            <div><button className={button}>{draft ? 'Redo draft setup' : 'Set up the draft'}</button></div>
+          </form>
+        )}
       </Card>
 
       <Card title="Matchup schedule">

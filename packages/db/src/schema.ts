@@ -76,6 +76,10 @@ export const season = pgTable(
     fixturesPerGameweek: integer('fixtures_per_gameweek').notNull().default(5),
     scheduleSeed: integer('schedule_seed'),
     schedulePublishedAt: tsz('schedule_published_at'),
+    draftAt: tsz('draft_at'),
+    draftCompletedAt: tsz('draft_completed_at'),
+    /** Waiver tie-break order before any results (spec §9): team ids, fixed at draft setup. */
+    waiverTiebreak: jsonb('waiver_tiebreak').$type<number[]>(),
   },
   (t) => [
     uniqueIndex('season_league_year').on(t.leagueId, t.year),
@@ -246,3 +250,51 @@ export const playerMatch = pgTable(
 );
 
 export type PlayerPosition = (typeof positionEnum.enumValues)[number];
+
+// ---------------------------------------------------------------------------
+// Auction and rosters (M2)
+// ---------------------------------------------------------------------------
+export const auction = pgTable('auction', {
+  seasonId: integer('season_id').primaryKey().references(() => season.id),
+  /** The `@fc/rules` AuctionState. */
+  state: jsonb('state').$type<Record<string, unknown>>().notNull(),
+  version: integer('version').notNull().default(0),
+  seed: integer('seed').notNull(),
+  updatedAt: tsz('updated_at').notNull().defaultNow(),
+});
+
+/** Every accepted auction command, persisted before it is broadcast (spec §14). */
+export const auctionEvent = pgTable(
+  'auction_event',
+  {
+    id: serial('id').primaryKey(),
+    seasonId: integer('season_id').notNull().references(() => season.id),
+    version: integer('version').notNull(),
+    at: tsz('at').notNull().defaultNow(),
+    actorEmail: text('actor_email'),
+    kind: text('kind').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [index('auction_event_season').on(t.seasonId, t.version)],
+);
+
+export const acquiredViaEnum = pgEnum('acquired_via', ['draft', 'waiver', 'free_agent', 'trade', 'commissioner']);
+
+/** Roster membership. A row is active until `dropped_at`; a player is on at most one active roster a season. */
+export const roster = pgTable(
+  'roster',
+  {
+    id: serial('id').primaryKey(),
+    seasonId: integer('season_id').notNull().references(() => season.id),
+    teamId: integer('team_id').notNull().references(() => team.id),
+    playerId: integer('player_id').notNull().references(() => player.id),
+    acquiredAt: tsz('acquired_at').notNull().defaultNow(),
+    acquiredVia: acquiredViaEnum('acquired_via').notNull(),
+    price: integer('price'),
+    droppedAt: tsz('dropped_at'),
+  },
+  (t) => [
+    uniqueIndex('roster_active_player').on(t.seasonId, t.playerId).where(sql`${t.droppedAt} is null`),
+    index('roster_team').on(t.teamId),
+  ],
+);

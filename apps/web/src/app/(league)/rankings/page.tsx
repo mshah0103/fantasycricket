@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { historyYears, PPM_MIN_MATCHES, seasonRankings, franchiseNames } from '@fc/league';
+import { historyYears, PPM_MIN_MATCHES, seasonRankings, franchiseNames, seasonOwners } from '@fc/league';
 import { Card } from '@/components/card';
 import { db } from '@/lib/db';
 import { POSITIONS, pts } from '@/lib/format';
@@ -16,6 +16,7 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
   const pos = POSITIONS.includes(sp.pos as never) ? sp.pos! : 'BAT';
   const byPpm = sp.sort === 'ppm';
   const teams = await franchiseNames(db);
+  const owners = overview.season ? await seasonOwners(db, overview.season.id) : new Map();
   const rows = year ? (await seasonRankings(db, year)).filter((r) => (pos === 'all' ? true : r.position === pos)) : [];
   const ranked = rows
     .filter((r) => (byPpm ? r.ppmRank !== null : true))
@@ -61,7 +62,7 @@ export default async function RankingsPage({ searchParams }: { searchParams: Pro
               <td className="py-1.5 tabular-nums text-zinc-500">{(byPpm ? r.ppmRank : r.rank) ?? '–'}</td>
               <td><Link href={`/players/${r.playerId}`} className="font-medium hover:underline">{r.name}</Link>{pos === 'all' && <span className="text-xs text-zinc-500"> {r.position ?? 'Unclassified'}</span>}</td>
               <td className="text-zinc-500">{r.teamSmId ? (teams.get(r.teamSmId)?.code ?? '') : ''}</td>
-              <td className="text-zinc-500">Free agent</td>
+              <td className="text-zinc-500">{owners.get(r.playerId)?.name ?? 'Free agent'}</td>
               <td className="text-right tabular-nums">{r.matches}</td>
               <td className="text-right tabular-nums font-semibold">{pts(r.total)}</td>
               <td className="text-right tabular-nums">{pts(r.ppm)}</td>
