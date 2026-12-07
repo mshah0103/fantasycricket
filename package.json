@@ -18,7 +18,9 @@
     "db:migrate": "pnpm --filter @fc/db db:migrate",
     "league:bootstrap": "pnpm --filter @fc/league league:bootstrap",
     "league:invite": "pnpm --filter @fc/league league:invite",
-    "league:import-fixtures": "pnpm --filter @fc/league league:import-fixtures"
+    "league:import-fixtures": "pnpm --filter @fc/league league:import-fixtures",
+    "sm:build-players": "pnpm --filter @fc/sportmonks sm:build-players",
+    "proj:backtest": "pnpm --filter @fc/projections proj:backtest"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
