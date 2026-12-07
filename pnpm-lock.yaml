@@ -113,6 +113,40 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
+  apps/worker:
+    dependencies:
+      '@fc/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@fc/league':
+        specifier: workspace:*
+        version: link:../../packages/league
+      '@fc/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      '@fc/scoring':
+        specifier: workspace:*
+        version: link:../../packages/scoring
+      '@fc/sportmonks':
+        specifier: workspace:*
+        version: link:../../packages/sportmonks
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      tsx:
+        specifier: ^4.20.0
+        version: 4.23.15
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.5
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
   packages/cricsheet:
     dependencies:
       '@fc/scoring':

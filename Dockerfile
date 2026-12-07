@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Targets: `web` (the Next.js app), `realtime` (the auction server) and `tools` (workspace + tsx, for db:migrate and the league:* CLIs).
+# Targets: `web` (the Next.js app), `realtime` (the auction server), `worker` (live scoring + daily run) and `tools` (workspace + tsx, for db:migrate and the league:* CLIs).
 FROM node:22-alpine AS base
 RUN corepack enable
 WORKDIR /app
@@ -14,6 +14,7 @@ COPY packages/db/package.json packages/db/
 COPY packages/league/package.json packages/league/
 COPY apps/web/package.json apps/web/
 COPY apps/realtime/package.json apps/realtime/
+COPY apps/worker/package.json apps/worker/
 COPY packages/projections/package.json packages/projections/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 
@@ -45,3 +46,9 @@ USER node
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3001/health >/dev/null || exit 1
 CMD ["pnpm", "--filter", "realtime", "start"]
+
+FROM deps AS worker
+COPY . .
+ENV NODE_ENV=production FC_DATA_DIR=/data
+# Runs as root so it can write the raw Sportmonks archive into whatever owns the host's data folder (Unraid appdata).
+CMD ["pnpm", "--filter", "worker", "start"]

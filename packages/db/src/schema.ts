@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean, check, integer, jsonb, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, index,
+  boolean, check, doublePrecision, integer, jsonb, pgEnum, pgTable, serial, text, timestamp, uniqueIndex, index,
 } from 'drizzle-orm/pg-core';
 
 // ---------------------------------------------------------------------------
@@ -124,6 +124,9 @@ export const gameweek = pgTable(
     windowStart: tsz('window_start').notNull(),
     windowEnd: tsz('window_end').notNull(),
     state: gameweekStateEnum('state').notNull().default('upcoming'),
+    /** When it went final (spec §10.2); cleared by a reopen. */
+    closedAt: tsz('closed_at'),
+    reopenedAt: tsz('reopened_at'),
   },
   (t) => [uniqueIndex('gameweek_season_number').on(t.seasonId, t.number)],
 );
@@ -142,6 +145,21 @@ export const fixture = pgTable(
     status: text('status').notNull(),
     gameweekId: integer('gameweek_id').references(() => gameweek.id),
     gameweekOverridden: boolean('gameweek_overridden').notNull().default(false),
+    // Live pipeline (M3, spec §11)
+    /** First time a poll saw it live: locks start here if earlier than `starting_at` (spec §7.4). */
+    liveAt: tsz('live_at'),
+    finishedAt: tsz('finished_at'),
+    lastPolledAt: tsz('last_polled_at'),
+    lastPollOkAt: tsz('last_poll_ok_at'),
+    lastPollError: text('last_poll_error'),
+    /** Published XI (Sportmonks ids) and the named substitutes, once lineups are out. */
+    xi: jsonb('xi').$type<{ playing: string[]; substitutes: string[] }>(),
+    /** Share of the match's balls bowled so far, 0..1 (win probability, spec §12.4). */
+    progress: doublePrecision('progress').notNull().default(0),
+    /** Not played as scheduled after its gameweek went live: scores nothing (spec §6). */
+    voided: boolean('voided').notNull().default(false),
+    /** Open data flags from the last poll (spec §11 health). */
+    flags: jsonb('flags').$type<unknown[]>().notNull().default([]),
   },
   (t) => [
     uniqueIndex('fixture_season_sportmonks').on(t.seasonId, t.sportmonksId),
@@ -157,6 +175,13 @@ export const matchup = pgTable(
     gameweekNumber: integer('gameweek_number').notNull(),
     homeTeamId: integer('home_team_id').notNull().references(() => team.id),
     awayTeamId: integer('away_team_id').notNull().references(() => team.id),
+    /** Settled totals in half-points, set when the gameweek goes final (spec §10.2). */
+    homePoints: integer('home_points'),
+    awayPoints: integer('away_points'),
+    settledAt: tsz('settled_at'),
+    /** Latest Monte Carlo win probability for the home team (spec §12.4). */
+    homeWinProb: doublePrecision('home_win_prob'),
+    winProbAt: tsz('win_prob_at'),
   },
   (t) => [index('matchup_season_gameweek').on(t.seasonId, t.gameweekNumber)],
 );
@@ -298,3 +323,36 @@ export const roster = pgTable(
     index('roster_team').on(t.teamId),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Lineups and the live season (M3)
+// ---------------------------------------------------------------------------
+export const slotEnum = pgEnum('lineup_slot', ['WK', 'BAT', 'ALL', 'BWL', 'FLEX', 'BENCH']);
+
+/** A team's lineup for one gameweek (spec §7.4): one row per rostered player. */
+export const lineupEntry = pgTable(
+  'lineup_entry',
+  {
+    id: serial('id').primaryKey(),
+    gameweekId: integer('gameweek_id').notNull().references(() => gameweek.id),
+    teamId: integer('team_id').notNull().references(() => team.id),
+    playerId: integer('player_id').notNull().references(() => player.id),
+    slot: slotEnum('slot').notNull(),
+    slotIndex: integer('slot_index').notNull(),
+    /** Set when he joined after his fixture started: locked on the bench regardless of fixtures (spec §7.4). */
+    forcedLockAt: tsz('forced_lock_at'),
+  },
+  (t) => [
+    uniqueIndex('lineup_entry_player').on(t.gameweekId, t.teamId, t.playerId),
+    uniqueIndex('lineup_entry_slot').on(t.gameweekId, t.teamId, t.slot, t.slotIndex),
+  ],
+);
+
+/** Worker jobs (daily run, polls) for the health page (spec §11). */
+export const jobRun = pgTable('job_run', {
+  name: text('name').primaryKey(),
+  lastRunAt: tsz('last_run_at'),
+  lastOkAt: tsz('last_ok_at'),
+  lastError: text('last_error'),
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+});

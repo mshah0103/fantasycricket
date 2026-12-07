@@ -1,6 +1,6 @@
 # Deploying on Unraid
 
-The app runs as Docker Compose services (spec §14): `postgres`, `migrate` (runs once per start), `web`, `realtime` (the auction draft room), and `cloudflared`. The worker joins in M3.
+The app runs as Docker Compose services (spec §14): `postgres`, `migrate` (runs once per start), `web`, `realtime` (the auction draft room), `worker` (live scoring and the daily 03:00 ET run), and `cloudflared`.
 
 ## 1. One-time setup outside the server
 
@@ -46,6 +46,17 @@ docker compose run --rm tools league:import-fixtures --year 2027 --source-year 2
 Then sign in at the subdomain with Google and use the **Commish** tab: invite managers, assign and name teams, name the co-commissioner, build the gameweeks, then generate, check and publish the schedule.
 
 For a dry run with 2026 fixtures, rebuild gameweeks after the real 2027 import (allowed until GW1 goes live). A dry-run schedule that was published stays published, so publish only the real one, or start a fresh database for the dry run.
+
+## The worker (live season)
+
+The `worker` service needs `SPORTMONKS_API_TOKEN` (without it, it logs a line and exits). Every 30 seconds it:
+
+- polls each fixture of a non-final gameweek on the spec §11 schedule (from 60 minutes before the start every 5 minutes, every 30 seconds while live, every 10 minutes for 2 hours after it finishes), scoring provisional points;
+- moves gameweeks from upcoming to live to "waiting to close", keeps every team's lineup in step with its roster, and recomputes win probability at most once a minute per gameweek when points change.
+
+Once a day at 03:00 America/New_York it re-imports fixtures, syncs the IPL squads, then re-pulls and closes every gameweek whose fixtures all finished before 03:00. If the server was down at 03:00 it catches up on the next start, but never closes a gameweek whose last fixture finished after that day's 03:00. The commissioner can close a gameweek early or reopen a final one (with a reason) from the Commish tab.
+
+Every Sportmonks response is archived gzipped under `FC_DATA_HOST_DIR` (roughly 30 MB per match while live, a couple of GB for a season). `docker compose logs -f worker` shows each daily run's summary.
 
 ## Updating
 

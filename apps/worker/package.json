@@ -1,0 +1,25 @@
+{
+  "name": "worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx src/main.ts",
+    "replay": "tsx --env-file-if-exists=../../.env src/replay.ts"
+  },
+  "dependencies": {
+    "@fc/db": "workspace:*",
+    "@fc/league": "workspace:*",
+    "@fc/rules": "workspace:*",
+    "@fc/scoring": "workspace:*",
+    "@fc/sportmonks": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "kysely": "0.29.9",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "vitest": "^3.2.7"
+  }
+}
