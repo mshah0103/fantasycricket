@@ -5,8 +5,9 @@ import { z } from 'zod';
 import {
   assignTeam, buildSeasonGameweeks, generateSchedule, inviteMember, LeagueError, PermissionError,
   publishSchedule, reassignFixture, removeMember, renameTeam, setCoCommissioner, setPlayerPosition, setPlayerActive,
-  linkPlayer, addPlayerManually, setupAuction,
+  linkPlayer, addPlayerManually, setupAuction, moveLineupPlayer, closeGameweek, reopenGameweek,
 } from '@fc/league';
+import type { Slot } from '@fc/rules';
 import { db } from '@/lib/db';
 import { getViewerLeague } from '@/lib/viewer';
 
@@ -131,5 +132,37 @@ export async function setupDraftAction(form: FormData) {
       nominationSeconds: z.coerce.number().int().parse(form.get('nominationSeconds') ?? '60'),
       bidSeconds: z.coerce.number().int().parse(form.get('bidSeconds') ?? '15'),
     }),
+  );
+}
+
+const slotTarget = z.string().regex(/^(WK|BAT|ALL|BWL|FLEX|BENCH):\d$/);
+
+export async function moveLineupAction(form: FormData) {
+  const teamId = id.parse(form.get('teamId'));
+  const gw = id.parse(form.get('gameweek'));
+  const back = `/team?${new URLSearchParams({ team: String(teamId), gw: String(gw) })}`;
+  const ctx = await getViewerLeague();
+  let error: string | null = null;
+  try {
+    const [slot, index] = slotTarget.parse(form.get('to')).split(':') as [Slot, string];
+    await moveLineupPlayer(db, ctx.viewer.actor, teamId, id.parse(form.get('gameweekId')), id.parse(form.get('playerId')), { slot, index: Number(index) });
+  } catch (e) {
+    if (e instanceof LeagueError || e instanceof PermissionError || e instanceof z.ZodError) {
+      error = e instanceof z.ZodError ? 'Pick a slot to move to.' : e.message;
+    } else {
+      throw e;
+    }
+  }
+  revalidatePath('/team');
+  redirect(`${back}&${new URLSearchParams(error ? { error } : { ok: 'Lineup saved.' })}`);
+}
+
+export async function closeGameweekAction(form: FormData) {
+  await run('/commissioner', 'Gameweek closed.', ({ viewer }) => closeGameweek(db, viewer.actor, id.parse(form.get('gameweekId'))));
+}
+
+export async function reopenGameweekAction(form: FormData) {
+  await run('/commissioner', 'Gameweek reopened.', ({ viewer }) =>
+    reopenGameweek(db, viewer.actor, id.parse(form.get('gameweekId')), z.string().parse(form.get('reason'))),
   );
 }

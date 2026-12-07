@@ -52,8 +52,24 @@ export interface Projection {
 
 /** Projections for every player in the season pool (spec §12.4). Advisory only. */
 export async function projectSeasonPool(db: Db, seasonId: number): Promise<Map<number, Projection>> {
+  return (await projectionModel(db, seasonId)).projections;
+}
+
+export interface ProjectionModel {
+  projections: Map<number, Projection>;
+  /** Each pool player's past IPL match scores (half-points), oldest → newest. */
+  histories: Map<number, number[]>;
+  /** Every past match score by position (key '?' = no position), for blending (spec §12.4 win probability). */
+  positionScores: Map<string, number[]>;
+  /** Per-match projection before the chance of playing. */
+  base: Map<number, number>;
+}
+
+/** Projections plus the score histories the win-probability simulation draws from. */
+export async function projectionModel(db: Db, seasonId: number): Promise<ProjectionModel> {
+  const empty: ProjectionModel = { projections: new Map(), histories: new Map(), positionScores: new Map(), base: new Map() };
   const [s] = await db.select().from(season).where(eq(season.id, seasonId));
-  if (!s) return new Map();
+  if (!s) return empty;
   const pool = await db
     .select({ playerId: seasonPlayer.playerId, franchiseSmId: seasonPlayer.franchiseSmId, position: player.position })
     .from(seasonPlayer)
@@ -74,6 +90,7 @@ export async function projectSeasonPool(db: Db, seasonId: number): Promise<Map<n
     .where(sql`${playerMatch.year} <= ${s.year}`)
     .orderBy(asc(playerMatch.startingAt), asc(playerMatch.fixtureSmId));
 
+  const positionScores = new Map<string, number[]>();
   const posAcc = new Map<string, { sum: number; n: number }>();
   const all = { sum: 0, n: 0 };
   const hist = new Map<number, typeof rows>();
@@ -83,9 +100,14 @@ export async function projectSeasonPool(db: Db, seasonId: number): Promise<Map<n
     a.sum += r.total;
     a.n++;
     posAcc.set(r.position ?? '?', a);
+    const ps = positionScores.get(r.position ?? '?') ?? [];
+    ps.push(r.total);
+    positionScores.set(r.position ?? '?', ps);
     all.sum += r.total;
     all.n++;
-    hist.set(r.playerId, [...(hist.get(r.playerId) ?? []), r]);
+    const hl = hist.get(r.playerId);
+    if (hl) hl.push(r);
+    else hist.set(r.playerId, [r]);
     const k = `${r.year}:${r.teamSmId}`;
     const list = teamFixtures.get(k) ?? [];
     if (list.at(-1) !== r.fixtureSmId) list.push(r.fixtureSmId);
@@ -104,9 +126,12 @@ export async function projectSeasonPool(db: Db, seasonId: number): Promise<Map<n
   };
 
   const out = new Map<number, Projection>();
+  const histories = new Map<number, number[]>();
+  const baseMap = new Map<number, number>();
   for (const p of pool) {
     const h = hist.get(p.playerId) ?? [];
     const scores = h.map((r) => r.total);
+    histories.set(p.playerId, scores);
     const base = perMatchProjection(scores, posMean(p.position), DEFAULT_PARAMS);
     let chance = NEW_PLAYER_CHANCE;
     const last = h.at(-1);
@@ -123,8 +148,9 @@ export async function projectSeasonPool(db: Db, seasonId: number): Promise<Map<n
       restOfSeason: base * chance * n,
       range: projectionRange(scores, DEFAULT_PARAMS),
     });
+    baseMap.set(p.playerId, base);
   }
-  return out;
+  return { projections: out, histories, positionScores, base: baseMap };
 }
 
 /** The season pool for the player list and draft prep. */
