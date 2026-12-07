@@ -9,6 +9,7 @@
   "scripts": {
     "league:bootstrap": "tsx --env-file-if-exists=../../.env src/cli/bootstrap.ts",
     "league:import-fixtures": "tsx --env-file-if-exists=../../.env src/cli/import-fixtures.ts",
+    "league:access-link": "tsx --env-file-if-exists=../../.env src/cli/access-link.ts",
     "league:invite": "tsx --env-file-if-exists=../../.env src/cli/invite.ts",
     "league:load-history": "tsx --env-file-if-exists=../../.env src/cli/load-history.ts",
     "league:sync-squads": "tsx --env-file-if-exists=../../.env src/cli/sync-squads.ts"

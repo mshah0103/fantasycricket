@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
-import { franchiseNames, getAuction, getSeasonSchedule } from '@fc/league';
+import { franchiseNames, getAuction, getSeasonSchedule, membersWithPassword } from '@fc/league';
+import { AccessLinkButton } from '@/components/access-link-button';
 import { TzOffset } from '@/components/tz-offset';
 import { Card } from '@/components/card';
 import { VetoList } from '@/components/veto-list';
@@ -30,6 +31,7 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
   const coCommish = overview.members.find((m) => m.role === 'co_commissioner');
   const draft = season ? await getAuction(db, season.id) : null;
   const franchises = [...(await franchiseNames(db)).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const withPassword = await membersWithPassword(db, overview.league.id);
   const assigned = new Map(overview.teams.filter((t) => t.memberId).map((t) => [t.memberId!, t.name]));
 
   return (
@@ -41,23 +43,31 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
           <input name="email" type="email" required placeholder="friend@gmail.com" className={`${input} flex-1`} />
           <button className={button}>Invite</button>
         </form>
+        <p className="mb-2 text-xs text-zinc-500">
+          After inviting, use <b>Invite link</b> to get a one-time link to send them privately. If someone forgets their password or
+          loses their authenticator, <b>Reset link</b> gives them a new one.
+        </p>
         <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
           {overview.members.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-2 py-2">
+            <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
                 {m.email}
                 <span className="text-zinc-500">
                   {m.role === 'commissioner' && ' · Commissioner'}
                   {m.role === 'co_commissioner' && ' · Co-commissioner'}
                   {assigned.has(m.id) ? ` · ${assigned.get(m.id)}` : ' · no team'}
+                  {!withPassword.has(m.id) && ' · not signed up'}
                 </span>
               </span>
-              {m.role !== 'commissioner' && (
-                <form action={removeMemberAction}>
-                  <input type="hidden" name="memberId" value={m.id} />
-                  <button className="text-red-600 hover:underline">Remove</button>
-                </form>
-              )}
+              <span className="flex items-center gap-3">
+                <AccessLinkButton memberId={m.id} hasPassword={withPassword.has(m.id)} />
+                {m.role !== 'commissioner' && (
+                  <form action={removeMemberAction}>
+                    <input type="hidden" name="memberId" value={m.id} />
+                    <button className="text-red-600 hover:underline">Remove</button>
+                  </form>
+                )}
+              </span>
             </li>
           ))}
         </ul>
