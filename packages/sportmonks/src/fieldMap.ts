@@ -89,3 +89,11 @@ export function statusGroup(status: string): StatusGroup {
   if (FINISHED_STATUSES.includes(status)) return 'finished';
   return 'live';
 }
+
+// --- Match number (FIELD_MAP §2: `round` is "64th Match", "Qualifier 2", "Eliminator", "Final") ---
+/** League-stage match number from a fixture's `round`, or null for playoffs and anything unrecognized. */
+export function parseMatchNumber(round: string | null | undefined): number | null {
+  if (!round) return null;
+  const m = /^\s*(\d+)(?:st|nd|rd|th)\s+Match\b/i.exec(round);
+  return m ? Number(m[1]) : null;
+}

@@ -5,11 +5,18 @@ Private IPL cricket fantasy league. TypeScript pnpm monorepo.
 - `packages/scoring` (`@fc/scoring`): scoring contract and pure scoring functions.
 - `packages/sportmonks` (`@fc/sportmonks`): Sportmonks Cricket client, raw archive, normalizer, history build, match-day recorder and the verification report.
 - `packages/cricsheet` (`@fc/cricsheet`): one-time Cricsheet import for the IPL seasons Sportmonks lacks (2008–2012).
+- `packages/rules` (`@fc/rules`): pure league rules (seeded round robin, gameweek windows; later locks, FAAB, trades, standings).
+- `packages/db` (`@fc/db`): Drizzle schema and migrations; PGlite for tests.
+- `packages/league` (`@fc/league`): league services (setup, fixtures and gameweeks, schedule, activity log) and the `league:*` CLIs.
+- `apps/web`: the Next.js app (Google sign-in via Better Auth, league pages, commissioner tools).
+
+Deployment on Unraid: [docs/deploy.md](docs/deploy.md).
 
 ```
 pnpm install
-pnpm test
+pnpm test        # includes database tests on in-process Postgres (PGlite); no server needed
 pnpm typecheck
+pnpm --filter web build
 ```
 
 ## Configuration
