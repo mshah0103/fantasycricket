@@ -7,7 +7,7 @@ import { LocalTime } from '@/components/local-time';
 import { db } from '@/lib/db';
 import { getViewerLeague } from '@/lib/viewer';
 import {
-  assignTeamAction, buildGameweeksAction, coCommissionerAction, generateScheduleAction, inviteAction,
+  assignTeamAction, buildGameweeksAction, closeGameweekAction, reopenGameweekAction, coCommissionerAction, generateScheduleAction, inviteAction,
   publishScheduleAction, reassignFixtureAction, removeMemberAction, renameTeamAction, addPlayerAction, setupDraftAction,
 } from '../actions';
 import { POSITIONS } from '@/lib/format';
@@ -127,6 +127,34 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
             </select>
             <button className={subtle}>Reassign</button>
           </form>
+        )}
+        {gameweeks.some((w) => w.gameweek!.state !== 'upcoming') && (
+          <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+            <h3 className="mb-1 text-sm font-medium">Close or reopen</h3>
+            <p className="mb-2 text-xs text-zinc-500">
+              The worker closes a finished gameweek at the next 03:00 ET run. Close one early only if you must; reopening
+              unsettles its matchups until it closes again. Both are logged.
+            </p>
+            <ul className="flex flex-col gap-2">
+              {gameweeks.filter((w) => w.gameweek!.state !== 'upcoming').map((w) => (
+                <li key={w.number} className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="w-28">GW{w.number} · {w.gameweek!.state.replace('_', ' ')}</span>
+                  {w.gameweek!.state === 'final' ? (
+                    <form action={reopenGameweekAction} className="flex flex-1 gap-2">
+                      <input type="hidden" name="gameweekId" value={w.gameweek!.id} />
+                      <input name="reason" required placeholder="Reason (shown to everyone)" className={`${input} min-w-0 flex-1`} />
+                      <button className={subtle}>Reopen</button>
+                    </form>
+                  ) : (
+                    <form action={closeGameweekAction}>
+                      <input type="hidden" name="gameweekId" value={w.gameweek!.id} />
+                      <button className={subtle}>Close now</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </Card>
 

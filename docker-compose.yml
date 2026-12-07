@@ -72,6 +72,20 @@ services:
     ports:
       - "${FC_REALTIME_PORT:-3001}:3001"
 
+  # Live scoring and the daily 03:00 ET run (spec §11, §10.2). Needs SPORTMONKS_API_TOKEN; without it, it exits.
+  worker:
+    build: { context: ., target: worker }
+    image: fantasycricket-worker
+    restart: on-failure
+    environment:
+      DATABASE_URL: postgres://fantasy:${POSTGRES_PASSWORD}@postgres:5432/fantasy
+      SPORTMONKS_API_TOKEN: ${SPORTMONKS_API_TOKEN:-}
+      FC_DATA_DIR: /data
+    volumes:
+      - ${FC_DATA_HOST_DIR:-./data}:/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped

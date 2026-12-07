@@ -9,3 +9,6 @@ export * from './players';
 export * from './ranking';
 export * from './playerQueries';
 export * from './auction';
+export * from './lineups';
+export * from './live';
+export * from './matchups';
