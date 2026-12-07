@@ -9,7 +9,7 @@ export async function getLeagueOverview(db: Db, leagueId: number) {
   const members = await db.select().from(member).where(eq(member.leagueId, leagueId)).orderBy(asc(member.id));
   const teams = s
     ? await db
-        .select({ id: team.id, name: team.name, memberId: team.memberId, managerEmail: member.email })
+        .select({ id: team.id, name: team.name, memberId: team.memberId, managerEmail: member.email, faab: team.faab })
         .from(team)
         .leftJoin(member, eq(team.memberId, member.id))
         .where(eq(team.seasonId, s.id))

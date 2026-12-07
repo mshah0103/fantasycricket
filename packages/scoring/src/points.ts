@@ -1,4 +1,4 @@
-import type { HalfPoints } from './types.js';
+import type { HalfPoints } from './types';
 
 export const RULES_VERSION = 't20-v0.7' as const;
 

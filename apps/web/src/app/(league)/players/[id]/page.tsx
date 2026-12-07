@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getPlayerPage } from '@fc/league';
+import { getPlayerPage, playerAvailability } from '@fc/league';
 import { Avatar } from '@/components/avatar';
 import { Card } from '@/components/card';
 import { LocalTime } from '@/components/local-time';
@@ -8,6 +8,8 @@ import { db } from '@/lib/db';
 import { overs, pts } from '@/lib/format';
 import { getViewerLeague } from '@/lib/viewer';
 import { PlayerAdmin } from './player-admin';
+import { RosterMove } from './roster-move';
+import { Flash } from '@/components/flash';
 
 const LABELS: Record<string, string> = {
   bat_runs: 'Runs', bat_fours: 'Fours', bat_sixes: 'Sixes', bat_duck: 'Duck', bat_milestone: 'Batting milestone',
@@ -17,7 +19,7 @@ const LABELS: Record<string, string> = {
 };
 
 export default async function PlayerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ season?: string; view?: string; ok?: string; error?: string }> }) {
-  const { overview, isCommish } = await getViewerLeague();
+  const { overview, isCommish, myTeam } = await getViewerLeague();
   const { id } = await params;
   const sp = await searchParams;
   const page = await getPlayerPage(db, Number(id), overview.season?.id ?? null);
@@ -31,8 +33,11 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
     <Link href={`/players/${p.id}?view=${v}`} className={`rounded-full px-3 py-1 text-sm ${view === v ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 dark:bg-zinc-800'}`}>{label}</Link>
   );
 
+  const availability = overview.season ? (await playerAvailability(db, overview.season.id, new Date(), [p.id])).get(p.id) : undefined;
+  const teamNames = new Map(overview.teams.map((t) => [t.id, t.name]));
   return (
     <>
+      {!isCommish && <Flash ok={sp.ok} error={sp.error} />}
       <section className="flex items-center gap-4">
         <Avatar src={p.imageUrl} size={64} />
         <div className="min-w-0">
@@ -151,6 +156,17 @@ export default async function PlayerPage({ params, searchParams }: { params: Pro
         </Card>
       )}
 
+      {overview.season && (
+        <RosterMove
+          seasonId={overview.season.id}
+          playerId={p.id}
+          availability={availability}
+          myTeam={myTeam ? { id: myTeam.id, faab: myTeam.faab } : null}
+          teamName={(id) => teamNames.get(id) ?? '?'}
+          isCommish={isCommish}
+          fixtures={page.gameLog.filter((g) => g.year === overview.season!.year).map((g) => ({ fixtureSmId: g.fixtureSmId, round: g.round }))}
+        />
+      )}
       {isCommish && overview.season && (
         <PlayerAdmin playerId={p.id} position={p.position} overridden={p.positionOverridden} manual={p.manual} linked={Boolean(p.sportmonksId)} active={page.pool?.active ?? false} inPool={Boolean(page.pool)} flash={sp} />
       )}

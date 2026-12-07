@@ -1,6 +1,6 @@
-import type { BowlingStats, HalfPoints, ScoreComponent } from './types.js';
-import { hp } from './points.js';
-import { bandHalfPoints, ECON_POINTS, ECON_THRESHOLDS } from './bands.js';
+import type { BowlingStats, HalfPoints, ScoreComponent } from './types';
+import { hp } from './points';
+import { bandHalfPoints, ECON_POINTS, ECON_THRESHOLDS } from './bands';
 
 /** Economy band points, or null when fewer than 12 legal balls (2 overs) were bowled. */
 export function economyHalfPoints(runsConceded: number, legalBalls: number): HalfPoints | null {

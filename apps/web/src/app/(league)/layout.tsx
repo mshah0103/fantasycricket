@@ -11,12 +11,13 @@ export default async function LeagueLayout({ children }: { children: React.React
     { href: '/team', label: 'My team' },
     { href: '/matchups', label: 'Matchups' },
     { href: '/standings', label: 'Standings' },
+    { href: '/moves', label: 'Moves' },
     { href: '/players', label: 'Players' },
     { href: '/rankings', label: 'Rankings' },
     { href: '/draft', label: 'Draft' },
     { href: '/schedule', label: 'Schedule' },
     { href: '/activity', label: 'Activity' },
-    ...(isCommish ? [{ href: '/commissioner', label: 'Commish' }] : []),
+    ...(isCommish ? [{ href: '/commissioner', label: 'Commish' }, { href: '/health', label: 'Health' }] : []),
   ];
   return (
     <div className="mx-auto max-w-3xl px-4 pb-16">
