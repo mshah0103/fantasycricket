@@ -2,6 +2,7 @@
   "name": "fantasycricket",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.28.0",
   "scripts": {
     "test": "vitest run",
     "typecheck": "pnpm -r exec tsc --noEmit",
@@ -12,7 +13,12 @@
     "sm:build-history": "pnpm --filter @fc/sportmonks sm:build-history",
     "sm:record": "pnpm --filter @fc/sportmonks sm:record",
     "sm:gates": "pnpm --filter @fc/sportmonks sm:gates",
-    "cs:import": "pnpm --filter @fc/cricsheet cs:import"
+    "cs:import": "pnpm --filter @fc/cricsheet cs:import",
+    "db:generate": "pnpm --filter @fc/db db:generate",
+    "db:migrate": "pnpm --filter @fc/db db:migrate",
+    "league:bootstrap": "pnpm --filter @fc/league league:bootstrap",
+    "league:invite": "pnpm --filter @fc/league league:invite",
+    "league:import-fixtures": "pnpm --filter @fc/league league:import-fixtures"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

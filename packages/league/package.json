@@ -1,0 +1,25 @@
+{
+  "name": "@fc/league",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "league:bootstrap": "tsx --env-file-if-exists=../../.env src/cli/bootstrap.ts",
+    "league:import-fixtures": "tsx --env-file-if-exists=../../.env src/cli/import-fixtures.ts",
+    "league:invite": "tsx --env-file-if-exists=../../.env src/cli/invite.ts"
+  },
+  "dependencies": {
+    "@fc/db": "workspace:*",
+    "@fc/rules": "workspace:*",
+    "@fc/sportmonks": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "kysely": "0.29.9",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0"
+  }
+}
