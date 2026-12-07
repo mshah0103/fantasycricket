@@ -28,7 +28,10 @@ export default async function LeagueLayout({ children }: { children: React.React
           </p>
           <p className="font-semibold">{myTeam?.name ?? 'No team yet'}</p>
         </div>
-        <SignOut />
+        <div className="flex items-center gap-3">
+          <Link href="/account" className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">Account</Link>
+          <SignOut />
+        </div>
       </header>
       <nav className="sticky top-0 z-10 -mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
         {links.map((l) => (

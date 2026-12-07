@@ -4,46 +4,64 @@ The app runs as Docker Compose services (spec §14): `postgres`, `migrate` (runs
 
 ## 1. One-time setup outside the server
 
-**Subdomain.** Pick one on your Cloudflare domain, e.g. `fantasy.example.com`. That is `BETTER_AUTH_URL` (`https://fantasy.example.com`).
-
-**Google OAuth client.** Google Cloud console → APIs & Services:
-1. OAuth consent screen: External, app name, your email. While it is in "Testing", add each manager's Gmail as a test user (up to 100), or publish it (basic scopes need no review).
-2. Credentials → Create credentials → OAuth client ID → Web application.
-   - Authorized JavaScript origin: `https://fantasy.example.com`
-   - Authorized redirect URI: `https://fantasy.example.com/api/auth/callback/google`
-3. Copy the client ID and secret into `.env`.
+**Subdomain.** `cricket.marshyperx.com` on Cloudflare. That is `BETTER_AUTH_URL` (`https://cricket.marshyperx.com`).
 
 **Cloudflare named tunnel.** Zero Trust → Networks → Tunnels → Create a tunnel (Cloudflared).
 1. Copy the token from the install command into `TUNNEL_TOKEN`.
 2. Public hostnames, in this order (the first match wins):
-   - `fantasy.example.com`, path `ws` → service `http://realtime:3001` (the auction draft room)
-   - `fantasy.example.com` (no path) → service `http://web:3000`
+   - `cricket.marshyperx.com`, path `ws` → service `http://realtime:3001` (the auction draft room)
+   - `cricket.marshyperx.com` (no path) → service `http://web:3000`
 
-No router ports are opened.
+No router ports are opened. Sign-in is local (email + password, optional authenticator app), so there is no Google or other OAuth setup. See [security.md](security.md) for how accounts, passwords and TLS are handled.
 
-## 2. On the server
+**Recommended Cloudflare settings** for the zone (SSL/TLS → Edge Certificates): Always Use HTTPS on, Minimum TLS Version 1.2, TLS 1.3 on. Post-quantum key agreement to visitors and to the tunnel is on by default; nothing to configure.
+
+## 2. On the server (Unraid, Compose Manager)
+
+In a terminal on the Unraid box:
 
 ```sh
 git clone https://github.com/mshah0103/fantasycricket.git /mnt/user/appdata/fantasycricket/repo
 cd /mnt/user/appdata/fantasycricket/repo
-cp .env.example .env   # fill in every value; `openssl rand -base64 32` for BETTER_AUTH_SECRET
+cp .env.example .env
+openssl rand -base64 32   # run twice: once for POSTGRES_PASSWORD, once for BETTER_AUTH_SECRET
+nano .env                 # fill in every value
+chmod 600 .env
+```
+
+Start it from the same terminal:
+
+```sh
 docker compose up -d --build
 docker compose logs -f migrate web
 ```
 
-Set `FC_PGDATA` and `FC_DATA_HOST_DIR` in `.env` to paths on the array (e.g. under `/mnt/user/appdata/fantasycricket/`) so the database and the Sportmonks archive survive container rebuilds.
+To manage it from the Unraid web UI instead (Docker → Compose), add a stack named `fantasycricket` and point its stack directory at `/mnt/user/appdata/fantasycricket/repo` if your Compose Manager version offers that option when adding a stack; otherwise keep using the terminal commands here.
+
+`FC_PGDATA` and `FC_DATA_HOST_DIR` in `.env` keep the database and the Sportmonks archive on the array, so they survive container rebuilds.
+
+**Upgrading from the Google sign-in build:** remove `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from `.env` (they are ignored now), then `git pull && docker compose up -d --build`. Migration `0006_local_auth` drops the old Google links and signs everyone out; run `docker compose run --rm tools league:access-link --league 1 --email you@example.com` to get your own password link, then hand out invite links from the Commish tab (step 3). You can delete the OAuth client in the Google Cloud console.
 
 ## 3. First run
 
 ```sh
-# The league, the 2027 season, you as commissioner, and 12 placeholder teams
-docker compose run --rm tools league:bootstrap --name "Friends League" --year 2027 --commissioner you@gmail.com
+# The league, the 2027 season, you as commissioner, and 12 placeholder teams.
+# It prints a one-time link where you set your own password.
+docker compose run --rm tools league:bootstrap --name "Friends League" --year 2027 --commissioner you@example.com
 
 # IPL fixtures, once Sportmonks publishes the 2027 schedule. For a dry run, load 2026's into the 2027 season:
 docker compose run --rm tools league:import-fixtures --year 2027 --source-year 2026
 ```
 
-Then sign in at the subdomain with Google and use the **Commish** tab: invite managers, assign and name teams, name the co-commissioner, build the gameweeks, then generate, check and publish the schedule.
+Open the printed link, set a password (12+ characters; a few random words works well), and you're signed in. Turn on two-factor under **Account** (recommended for the commissioner).
+
+Then use the **Commish** tab: invite each manager's email, then press **Invite link** next to them and send them the link privately (text, WhatsApp). The link works once and expires after 7 days. They pick their name and password and they're in. Then assign and name teams, name the co-commissioner, build the gameweeks, and generate, check and publish the schedule.
+
+**Forgotten password or lost phone.** There is no email service, so the commissioner presses **Reset link** next to the member and sends it to them. It works once for 24 hours, signs them out everywhere, and turns off their two-factor so they can set it up again. If the commissioner is the one locked out, run on the server:
+
+```sh
+docker compose run --rm tools league:access-link --league 1 --email you@example.com
+```
 
 For a dry run with 2026 fixtures, rebuild gameweeks after the real 2027 import (allowed until GW1 goes live). A dry-run schedule that was published stays published, so publish only the real one, or start a fresh database for the dry run.
 
@@ -61,7 +79,7 @@ Every Sportmonks response is archived gzipped under `FC_DATA_HOST_DIR` (roughly 
 ## Updating
 
 ```sh
-git pull && docker compose up -d --build
+git pull && docker compose pull cloudflared && docker compose up -d --build
 ```
 
 Migrations run automatically before `web` starts.
@@ -88,4 +106,4 @@ docker compose up -d postgres     # or any local Postgres 16
 DATABASE_URL=postgres://fantasy:<pw>@localhost:5432/fantasy pnpm db:migrate
 ```
 
-`postgres` publishes no port by default; for local work, either add `ports: ["5432:5432"]` in a `docker-compose.override.yml` or use a local Postgres. Then put `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=http://localhost:3000` and `FC_DEV_PASSWORD_LOGIN=1` in `apps/web/.env.local` and run `pnpm --filter web dev`. The development sign-in form accepts invited emails only and is disabled in production builds.
+`postgres` publishes no port by default; for local work, either add `ports: ["5432:5432"]` in a `docker-compose.override.yml` or use a local Postgres. Then put `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL=http://localhost:3000` in `apps/web/.env.local` and run `pnpm --filter web dev`. Create your account with `league:bootstrap` (it prints a link) or `league:access-link`. Rate limiting is off in development; set `FC_RATE_LIMIT=1` to try it.

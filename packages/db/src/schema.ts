@@ -12,6 +12,8 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').notNull().default(false),
   image: text('image'),
+  /** Better Auth two-factor plugin: TOTP is on for this user. */
+  twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -50,6 +52,32 @@ export const verification = pgTable('verification', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Better Auth two-factor plugin: the TOTP secret and backup codes (both encrypted with BETTER_AUTH_SECRET). */
+export const twoFactor = pgTable(
+  'two_factor',
+  {
+    id: text('id').primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+    verified: boolean('verified').notNull().default(true),
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  },
+  (t) => [index('two_factor_user').on(t.userId), index('two_factor_secret').on(t.secret)],
+);
+
+/**
+ * Password sign-in failures per email, for account lockout. Rate limiting by IP alone does not stop a
+ * slow guessing run against one account from many addresses.
+ */
+export const loginThrottle = pgTable('login_throttle', {
+  email: text('email').primaryKey(),
+  failures: integer('failures').notNull().default(0),
+  windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
 });
 
 // ---------------------------------------------------------------------------
@@ -105,6 +133,26 @@ export const member = pgTable(
     // At most one co-commissioner per league.
     uniqueIndex('member_one_co_commissioner').on(t.leagueId).where(sql`${t.role} = 'co_commissioner'`),
   ],
+);
+
+export const accessLinkPurposeEnum = pgEnum('access_link_purpose', ['invite', 'reset']);
+
+/**
+ * One-time links the commissioner hands out: `invite` lets an invited member create their password,
+ * `reset` lets a member set a new one (there is no email service). Only the SHA-256 of the token is stored.
+ */
+export const accessLink = pgTable(
+  'access_link',
+  {
+    id: serial('id').primaryKey(),
+    memberId: integer('member_id').notNull().references(() => member.id, { onDelete: 'cascade' }),
+    purpose: accessLinkPurposeEnum('purpose').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: tsz('expires_at').notNull(),
+    usedAt: tsz('used_at'),
+    createdAt: tsz('created_at').notNull().defaultNow(),
+  },
+  (t) => [index('access_link_member').on(t.memberId)],
 );
 
 export const team = pgTable(

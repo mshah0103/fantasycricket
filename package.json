@@ -17,6 +17,7 @@
     "db:generate": "pnpm --filter @fc/db db:generate",
     "db:migrate": "pnpm --filter @fc/db db:migrate",
     "league:bootstrap": "pnpm --filter @fc/league league:bootstrap",
+    "league:access-link": "pnpm --filter @fc/league league:access-link",
     "league:invite": "pnpm --filter @fc/league league:invite",
     "league:import-fixtures": "pnpm --filter @fc/league league:import-fixtures",
     "sm:build-players": "pnpm --filter @fc/sportmonks sm:build-players",
