@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSeasonSchedule } from '@fc/league';
+import { franchiseNames, getSeasonSchedule } from '@fc/league';
 import { Card } from '@/components/card';
 import { Flash } from '@/components/flash';
 import { LocalTime } from '@/components/local-time';
@@ -7,8 +7,9 @@ import { db } from '@/lib/db';
 import { getViewerLeague } from '@/lib/viewer';
 import {
   assignTeamAction, buildGameweeksAction, coCommissionerAction, generateScheduleAction, inviteAction,
-  publishScheduleAction, reassignFixtureAction, removeMemberAction, renameTeamAction,
+  publishScheduleAction, reassignFixtureAction, removeMemberAction, renameTeamAction, addPlayerAction,
 } from '../actions';
+import { POSITIONS } from '@/lib/format';
 
 const input = 'min-w-0 rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950';
 const button = 'rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900';
@@ -25,6 +26,7 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
   const gameweeks = schedule?.weeks.filter((w) => w.gameweek) ?? [];
   const allFixtures = [...gameweeks.flatMap((w) => w.fixtures.map((f) => ({ f, gw: w.number }))), ...(schedule?.unassignedFixtures.map((f) => ({ f, gw: null })) ?? [])];
   const coCommish = overview.members.find((m) => m.role === 'co_commissioner');
+  const franchises = [...(await franchiseNames(db)).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name));
   const assigned = new Map(overview.teams.filter((t) => t.memberId).map((t) => [t.memberId!, t.name]));
 
   return (
@@ -124,6 +126,22 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
             <button className={subtle}>Reassign</button>
           </form>
         )}
+      </Card>
+
+      <Card title="Players">
+        <p className="mb-3 text-sm text-zinc-500">
+          The pool syncs from the IPL squads (<code>pnpm league:sync-squads --year {season?.year}</code>). Override a position,
+          deactivate or link a player from his page. Add a player Sportmonks doesn&apos;t have yet here.
+        </p>
+        <form action={addPlayerAction} className="flex flex-col gap-2 sm:flex-row">
+          <input name="name" required placeholder="Player name" className={`${input} flex-1`} />
+          <select name="position" className={input}>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select>
+          <select name="franchise" className={input}>
+            <option value="">No franchise</option>
+            {franchises.map(([id, f]) => <option key={id} value={id}>{f.code ?? f.name}</option>)}
+          </select>
+          <button className={subtle}>Add player</button>
+        </form>
       </Card>
 
       <Card title="Matchup schedule">

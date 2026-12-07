@@ -23,6 +23,9 @@ importers:
       '@fc/league':
         specifier: workspace:*
         version: link:../../packages/league
+      '@fc/projections':
+        specifier: workspace:*
+        version: link:../../packages/projections
       '@fc/rules':
         specifier: workspace:*
         version: link:../../packages/rules
