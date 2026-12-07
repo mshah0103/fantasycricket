@@ -1,0 +1,68 @@
+# Fantasy cricket on Unraid (spec §14). Copy .env.example to .env and fill it in first.
+# Start:   docker compose up -d --build
+# CLIs:    docker compose run --rm tools league:bootstrap --name "..." --year 2027 --commissioner you@gmail.com
+name: fantasycricket
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fantasy
+      POSTGRES_USER: fantasy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ${FC_PGDATA:-./pgdata}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fantasy -d fantasy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: tools }
+    image: fantasycricket-tools
+    command: ["db:migrate"]
+    environment:
+      DATABASE_URL: postgres://fantasy:${POSTGRES_PASSWORD}@postgres:5432/fantasy
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  # One-off CLI runs: `docker compose run --rm tools <script> ...`. Not started by `up`.
+  tools:
+    image: fantasycricket-tools
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: postgres://fantasy:${POSTGRES_PASSWORD}@postgres:5432/fantasy
+      SPORTMONKS_API_TOKEN: ${SPORTMONKS_API_TOKEN:-}
+      FC_DATA_DIR: /data
+    volumes:
+      - ${FC_DATA_HOST_DIR:-./data}:/data
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    image: fantasycricket-web
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://fantasy:${POSTGRES_PASSWORD}@postgres:5432/fantasy
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set BETTER_AUTH_URL in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in .env}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # Reachable on the LAN for testing; the public route is the tunnel below.
+    ports:
+      - "${FC_WEB_PORT:-3000}:3000"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    depends_on:
+      - web
