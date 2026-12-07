@@ -6,6 +6,8 @@ import {
   assignTeam, buildSeasonGameweeks, generateSchedule, inviteMember, LeagueError, PermissionError,
   publishSchedule, reassignFixture, removeMember, renameTeam, setCoCommissioner, setPlayerPosition, setPlayerActive,
   linkPlayer, addPlayerManually, setupAuction, moveLineupPlayer, closeGameweek, reopenGameweek,
+  addFreeAgent, submitClaim, dropPlayer, cancelQueuedDrop, cancelClaim, proposeTrade, respondToTrade, cancelTrade,
+  vetoTrade, forceAdd, forceDrop, correctStat, CORRECTABLE_FIELDS, setFixtureVoided, requestRepull, type CorrectableField,
 } from '@fc/league';
 import type { Slot } from '@fc/rules';
 import { db } from '@/lib/db';
@@ -165,4 +167,99 @@ export async function reopenGameweekAction(form: FormData) {
   await run('/commissioner', 'Gameweek reopened.', ({ viewer }) =>
     reopenGameweek(db, viewer.actor, id.parse(form.get('gameweekId')), z.string().parse(form.get('reason'))),
   );
+}
+
+// --- M4: transactions ---------------------------------------------------------------------------------------
+const optionalPlayer = z.union([z.literal('').transform(() => null), z.null().transform(() => null), id]);
+const whole = z.coerce.number().int().min(0);
+const ids = (form: FormData, name: string) => form.getAll(name).map((v) => id.parse(v));
+const playerBack = (form: FormData) => `/players/${id.parse(form.get('playerId'))}`;
+
+export async function addFreeAgentAction(form: FormData) {
+  await run(playerBack(form), 'Added to your roster.', ({ viewer }) =>
+    addFreeAgent(db, viewer.actor, id.parse(form.get('teamId')), id.parse(form.get('playerId')), optionalPlayer.parse(form.get('dropPlayerId'))),
+  );
+}
+
+export async function claimAction(form: FormData) {
+  await run(playerBack(form), 'Claim saved. It processes at the next 03:00 ET run once he clears waivers.', ({ viewer }) =>
+    submitClaim(db, viewer.actor, id.parse(form.get('teamId')), id.parse(form.get('playerId')), whole.parse(form.get('bid')), optionalPlayer.parse(form.get('dropPlayerId'))),
+  );
+}
+
+export async function dropAction(form: FormData) {
+  const back = z.enum(['/moves', '/team']).catch('/moves').parse(form.get('back'));
+  await run(back, 'Done.', ({ viewer }) => dropPlayer(db, viewer.actor, id.parse(form.get('teamId')), id.parse(form.get('playerId'))));
+}
+
+export async function cancelDropAction(form: FormData) {
+  await run('/moves', 'Drop cancelled.', ({ viewer }) => cancelQueuedDrop(db, viewer.actor, id.parse(form.get('teamId')), id.parse(form.get('playerId'))));
+}
+
+export async function cancelClaimAction(form: FormData) {
+  await run('/moves', 'Claim cancelled.', ({ viewer }) => cancelClaim(db, viewer.actor, id.parse(form.get('claimId'))));
+}
+
+export async function proposeTradeAction(form: FormData) {
+  await run('/moves', 'Trade proposed.', ({ viewer }) =>
+    proposeTrade(db, viewer.actor, {
+      proposerTeamId: id.parse(form.get('teamId')),
+      receiverTeamId: id.parse(form.get('withTeamId')),
+      give: ids(form, 'give'),
+      get: ids(form, 'get'),
+      faabGive: whole.parse(form.get('faabGive') || 0),
+      faabGet: whole.parse(form.get('faabGet') || 0),
+      drops: ids(form, 'drop'),
+    }),
+  );
+}
+
+export async function respondTradeAction(form: FormData) {
+  const accept = form.get('decision') === 'accept';
+  await run('/moves', accept ? 'Trade accepted.' : 'Trade rejected.', ({ viewer }) =>
+    respondToTrade(db, viewer.actor, id.parse(form.get('tradeId')), accept, ids(form, 'drop')),
+  );
+}
+
+export async function cancelTradeAction(form: FormData) {
+  await run('/moves', 'Trade withdrawn.', ({ viewer }) => cancelTrade(db, viewer.actor, id.parse(form.get('tradeId'))));
+}
+
+export async function vetoTradeAction(form: FormData) {
+  await run('/commissioner', 'Trade vetoed.', ({ viewer }) => vetoTrade(db, viewer.actor, id.parse(form.get('tradeId')), z.string().parse(form.get('reason'))));
+}
+
+export async function forceAddAction(form: FormData) {
+  await run('/commissioner', 'Player added.', ({ viewer }) =>
+    forceAdd(db, viewer.actor, id.parse(form.get('teamId')), id.parse(form.get('playerId')), optionalPlayer.parse(form.get('dropPlayerId')), z.string().parse(form.get('reason'))),
+  );
+}
+
+export async function forceDropAction(form: FormData) {
+  await run('/commissioner', 'Player dropped.', ({ viewer }) =>
+    forceDrop(db, viewer.actor, id.parse(form.get('teamId')), id.parse(form.get('playerId')), z.string().parse(form.get('reason'))),
+  );
+}
+
+export async function correctStatAction(form: FormData) {
+  await run(playerBack(form), 'Correction saved and rescored.', ({ viewer, overview }) =>
+    correctStat(
+      db,
+      viewer.actor,
+      overview.season!.id,
+      id.parse(form.get('playerId')),
+      z.string().regex(/^\d+$/).parse(form.get('fixtureSmId')),
+      z.enum(Object.keys(CORRECTABLE_FIELDS) as [CorrectableField, ...CorrectableField[]]).parse(form.get('field')),
+      form.get('value') === '' ? null : whole.parse(form.get('value')),
+      z.string().parse(form.get('reason')),
+    ),
+  );
+}
+
+export async function fixtureVoidAction(form: FormData) {
+  await run('/health', 'Fixture updated.', ({ viewer }) => setFixtureVoided(db, viewer.actor, id.parse(form.get('fixtureId')), form.get('voided') === '1'));
+}
+
+export async function repullAction(form: FormData) {
+  await run('/health', 'Re-pull requested: the worker picks it up within a minute.', ({ viewer }) => requestRepull(db, viewer.actor, id.parse(form.get('fixtureId'))));
 }

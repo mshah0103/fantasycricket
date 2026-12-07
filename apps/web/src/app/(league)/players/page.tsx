@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { listSeasonPool } from '@fc/league';
+import { listSeasonPool, playerAvailability } from '@fc/league';
 import { Avatar } from '@/components/avatar';
 import { Card } from '@/components/card';
 import { db } from '@/lib/db';
 import { POSITIONS, pts } from '@/lib/format';
 import { getViewerLeague } from '@/lib/viewer';
 
-type Search = { pos?: string; q?: string; sort?: string; all?: string };
+type Search = { pos?: string; q?: string; sort?: string; all?: string; avail?: string };
 
 export default async function PlayersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const { overview } = await getViewerLeague();
@@ -14,7 +14,9 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
   if (!overview.season) return null;
   const year = overview.season.year;
   let pool = await listSeasonPool(db, overview.season.id);
+  const avail = await playerAvailability(db, overview.season.id);
   if (sp.all !== '1') pool = pool.filter((p) => p.active);
+  if (sp.avail === '1') pool = pool.filter((p) => ['free_agent', 'waivers'].includes(avail.get(p.playerId)?.kind ?? ''));
   if (sp.pos && POSITIONS.includes(sp.pos as never)) pool = pool.filter((p) => p.position === sp.pos);
   if (sp.q) pool = pool.filter((p) => p.name.toLowerCase().includes(sp.q!.toLowerCase()));
   const sort = sp.sort ?? 'proj';
@@ -40,6 +42,9 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
             {p || 'All'}
           </Link>
         ))}
+        <Link href={link({ avail: sp.avail === '1' ? '' : '1' })} className={`rounded-full px-3 py-1 ${sp.avail === '1' ? 'bg-emerald-600 text-white' : 'bg-zinc-100 dark:bg-zinc-800'}`}>
+          Available
+        </Link>
         <span className="ml-auto flex gap-2 text-zinc-500">
           Sort:
           <Link href={link({ sort: 'proj' })} className={sort === 'proj' ? 'font-semibold text-zinc-900 dark:text-white' : ''}>Proj</Link>
@@ -60,7 +65,7 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                   {!p.inSquad && ' · not in squad'}
                   {!p.active && ' · inactive'}
                   {p.lastSeason?.rank ? ` · ${year - 1}: ${p.position} #${p.lastSeason.rank}` : ''}
-                  {` · ${p.owner?.name ?? 'Free agent'}`}
+                  {` · ${p.owner?.name ?? (avail.get(p.playerId)?.kind === 'waivers' ? 'Waivers' : avail.get(p.playerId)?.kind === 'free_agent' ? 'Free agent' : 'Unowned')}`}
                 </span>
               </span>
               <span className="text-right text-sm">

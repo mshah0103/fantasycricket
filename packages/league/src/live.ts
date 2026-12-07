@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
-import { fixture, gameweek, jobRun, lineupEntry, matchup, player, playerMatch, seasonPlayer, team, type Db } from '@fc/db';
+import { fixture, gameweek, jobRun, lineupEntry, matchup, player, playerMatch, seasonPlayer, statCorrection, team, type Db } from '@fc/db';
 import { playerDistribution, winProbability, type SimStarter, type SimTeam } from '@fc/projections';
 import { computeStandings, fixtureGroup, gameweekPhase, liveFixture, NOT_PLAYED_STATUSES } from '@fc/rules';
 import { LeagueError, requireCommissioner, type Actor } from './actor';
@@ -8,6 +8,7 @@ import { gameweekContext, gameweekPlayerPoints, scoringStarters, type FixtureRow
 import { projectionModel } from './playerQueries';
 import { getSeason } from './season';
 import { inTx } from './tx';
+import { reapplyFixtureCorrections } from './corrections';
 
 /** One player's scored line from a poll (the worker normalizes and scores with @fc/sportmonks and @fc/scoring). */
 export interface PolledPlayerMatch {
@@ -58,6 +59,7 @@ export async function applyFixturePoll(db: Db, seasonId: number, poll: FixturePo
         lastPolledAt: at,
         lastPollOkAt: at,
         lastPollError: null,
+        repullRequestedAt: null,
         xi: poll.xi ?? f.xi,
         progress: group === 'finished' ? 1 : poll.progress,
         voided,
@@ -113,8 +115,12 @@ export async function applyFixturePoll(db: Db, seasonId: number, poll: FixturePo
             final: sql`false`,
           },
         });
+      await reapplyFixtureCorrections(tx, f.sportmonksId);
       // A player dropped from a later poll's scorecard (a correction) no longer scores.
-      const gone = [...before.keys()].filter((id) => !rows.some((r) => r.playerId === id));
+      const corrected = new Set(
+        (await tx.select({ playerId: statCorrection.playerId }).from(statCorrection).where(eq(statCorrection.fixtureSmId, f.sportmonksId))).map((r) => r.playerId),
+      );
+      const gone = [...before.keys()].filter((id) => !rows.some((r) => r.playerId === id) && !corrected.has(id));
       if (gone.length) {
         await tx.delete(playerMatch).where(and(eq(playerMatch.fixtureSmId, f.sportmonksId), inArray(playerMatch.playerId, gone)));
         changed = true;
@@ -338,4 +344,21 @@ export async function recordJob(db: Db, name: string, ok: boolean, detail: Recor
 export async function getJob(db: Db, name: string) {
   const [j] = await db.select().from(jobRun).where(eq(jobRun.name, name));
   return j ?? null;
+}
+
+/** The commissioner's health page (spec §11): worker jobs, per-fixture polls and open data flags. */
+export async function healthView(db: Db, seasonId: number) {
+  const jobs = await db.select().from(jobRun);
+  const gws = await db.select().from(gameweek).where(eq(gameweek.seasonId, seasonId)).orderBy(asc(gameweek.number));
+  const fxs = await db.select().from(fixture).where(eq(fixture.seasonId, seasonId)).orderBy(asc(fixture.startingAt));
+  const byGw = new Map(gws.map((g) => [g.id, g]));
+  // Fixtures that matter now: live or closing gameweeks, the next upcoming one, and the last final one.
+  const lastFinal = [...gws].reverse().find((g) => g.state === 'final');
+  const nextUpcoming = gws.find((g) => g.state === 'upcoming');
+  const show = new Set(gws.filter((g) => g.state === 'live' || g.state === 'awaiting_close' || g === nextUpcoming || g === lastFinal).map((g) => g.id));
+  const relevant = fxs.filter((f) => f.gameweekId !== null && show.has(f.gameweekId));
+  return {
+    jobs: new Map(jobs.map((j) => [j.name, j])),
+    fixtures: relevant.map((f) => ({ ...f, gameweek: f.gameweekId ? byGw.get(f.gameweekId)! : null })),
+  };
 }

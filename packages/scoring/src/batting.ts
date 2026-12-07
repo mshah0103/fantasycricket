@@ -1,6 +1,6 @@
-import type { BattingStats, HalfPoints, ScoreComponent } from './types.js';
-import { hp } from './points.js';
-import { bandHalfPoints, SR_POINTS, SR_THRESHOLDS } from './bands.js';
+import type { BattingStats, HalfPoints, ScoreComponent } from './types';
+import { hp } from './points';
+import { bandHalfPoints, SR_POINTS, SR_THRESHOLDS } from './bands';
 
 const MILESTONES: readonly (readonly [runs: number, points: number])[] = [
   [150, 10], [100, 8], [75, 5], [50, 3], [25, 2], [10, 1],

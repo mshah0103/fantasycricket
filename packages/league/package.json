@@ -20,7 +20,8 @@
     "@fc/sportmonks": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "kysely": "0.29.9",
-    "tsx": "^4.20.0"
+    "tsx": "^4.20.0",
+    "@fc/scoring": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

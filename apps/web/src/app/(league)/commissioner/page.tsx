@@ -2,12 +2,13 @@ import { redirect } from 'next/navigation';
 import { franchiseNames, getAuction, getSeasonSchedule } from '@fc/league';
 import { TzOffset } from '@/components/tz-offset';
 import { Card } from '@/components/card';
+import { VetoList } from '@/components/veto-list';
 import { Flash } from '@/components/flash';
 import { LocalTime } from '@/components/local-time';
 import { db } from '@/lib/db';
 import { getViewerLeague } from '@/lib/viewer';
 import {
-  assignTeamAction, buildGameweeksAction, closeGameweekAction, reopenGameweekAction, coCommissionerAction, generateScheduleAction, inviteAction,
+  assignTeamAction, buildGameweeksAction, forceAddAction, forceDropAction, closeGameweekAction, reopenGameweekAction, coCommissionerAction, generateScheduleAction, inviteAction,
   publishScheduleAction, reassignFixtureAction, removeMemberAction, renameTeamAction, addPlayerAction, setupDraftAction,
 } from '../actions';
 import { POSITIONS } from '@/lib/format';
@@ -17,7 +18,7 @@ const button = 'rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white 
 const subtle = 'rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700';
 
 export default async function CommissionerPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  const { overview, isCommish } = await getViewerLeague();
+  const { overview, isCommish, viewer } = await getViewerLeague();
   if (!isCommish) redirect('/');
   const flash = await searchParams;
   const season = overview.season;
@@ -157,6 +158,39 @@ export default async function CommissionerPage({ searchParams }: { searchParams:
           </div>
         )}
       </Card>
+
+      {season && (
+        <Card title="Trades">
+          <p className="mb-2 text-xs text-zinc-500">Veto before the trade processes. Trades involving your own team are the co-commissioner&apos;s to veto.</p>
+          <VetoList
+            seasonId={season.id}
+            teamNames={new Map(overview.teams.map((t) => [t.id, t.name]))}
+            only={(t) => {
+              const mine = overview.teams.find((x) => x.memberId === viewer.actor.memberId)?.id;
+              return t.proposerTeamId !== mine && t.receiverTeamId !== mine;
+            }}
+          />
+        </Card>
+      )}
+
+      {season && (
+        <Card title="Rosters">
+          <p className="mb-2 text-xs text-zinc-500">Force an add or a drop to settle a dispute. It skips waivers and locks, keeps the 12-player limit, and is logged with your reason. Use player ids from the player page address.</p>
+          <form action={forceAddAction} className="mb-3 flex flex-col gap-2 sm:flex-row">
+            <select name="teamId" className={input}>{overview.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            <input name="playerId" required inputMode="numeric" placeholder="Add player id" className={`${input} w-32`} />
+            <input name="dropPlayerId" inputMode="numeric" placeholder="Drop id (optional)" className={`${input} w-36`} />
+            <input name="reason" required placeholder="Reason" className={`${input} flex-1`} />
+            <button className={subtle}>Force add</button>
+          </form>
+          <form action={forceDropAction} className="flex flex-col gap-2 sm:flex-row">
+            <select name="teamId" className={input}>{overview.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            <input name="playerId" required inputMode="numeric" placeholder="Drop player id" className={`${input} w-32`} />
+            <input name="reason" required placeholder="Reason" className={`${input} flex-1`} />
+            <button className={subtle}>Force drop</button>
+          </form>
+        </Card>
+      )}
 
       <Card title="Players">
         <p className="mb-3 text-sm text-zinc-500">

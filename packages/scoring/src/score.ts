@@ -1,8 +1,8 @@
-import type { PhaseStats, PlayerMatchStats, ScoreComponent, ScoreResult } from './types.js';
-import { RULES_VERSION } from './points.js';
-import { scoreBatting } from './batting.js';
-import { scoreBowling } from './bowling.js';
-import { scoreFielding } from './fielding.js';
+import type { PhaseStats, PlayerMatchStats, ScoreComponent, ScoreResult } from './types';
+import { RULES_VERSION } from './points';
+import { scoreBatting } from './batting';
+import { scoreBowling } from './bowling';
+import { scoreFielding } from './fielding';
 
 function scorePhase(p: PhaseStats, phase: 'regulation' | 'super_over'): ScoreComponent[] {
   return [

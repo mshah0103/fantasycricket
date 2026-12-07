@@ -1,5 +1,5 @@
-import type { HalfPoints } from './types.js';
-import { hp } from './points.js';
+import type { HalfPoints } from './types';
+import { hp } from './points';
 
 export const SR_THRESHOLDS = [60, 80, 100, 120, 140, 160, 180, 220, 260, 300] as const;
 export const SR_POINTS = [-5, -3, -1, 0, 1, 2, 3, 4, 5, 6, 7] as const;
