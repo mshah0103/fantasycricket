@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import {
   assignTeam, buildSeasonGameweeks, generateSchedule, inviteMember, LeagueError, PermissionError,
-  publishSchedule, reassignFixture, removeMember, renameTeam, setCoCommissioner,
+  publishSchedule, reassignFixture, removeMember, renameTeam, setCoCommissioner, setPlayerPosition, setPlayerActive,
+  linkPlayer, addPlayerManually,
 } from '@fc/league';
 import { db } from '@/lib/db';
 import { getViewerLeague } from '@/lib/viewer';
@@ -82,5 +83,38 @@ export async function generateScheduleAction(form: FormData) {
 export async function publishScheduleAction() {
   await run('/commissioner', 'Schedule published.', ({ viewer, overview }) =>
     publishSchedule(db, viewer.actor, overview.season!.id),
+  );
+}
+
+const position = z.enum(['WK', 'BAT', 'ALL', 'BWL']);
+
+export async function setPositionAction(form: FormData) {
+  const playerId = id.parse(form.get('playerId'));
+  await run(`/players/${playerId}`, 'Position updated.', ({ viewer, overview }) =>
+    setPlayerPosition(db, viewer.actor, overview.league.id, playerId, z.union([z.literal('').transform(() => null), position]).parse(form.get('position') ?? '')),
+  );
+}
+
+export async function setActiveAction(form: FormData) {
+  const playerId = id.parse(form.get('playerId'));
+  await run(`/players/${playerId}`, 'Pool updated.', ({ viewer, overview }) =>
+    setPlayerActive(db, viewer.actor, overview.season!.id, playerId, form.get('active') === '1'),
+  );
+}
+
+export async function linkPlayerAction(form: FormData) {
+  const playerId = id.parse(form.get('playerId'));
+  await run(`/players/${playerId}`, 'Linked.', ({ viewer, overview }) =>
+    linkPlayer(db, viewer.actor, overview.league.id, playerId, z.string().parse(form.get('sportmonksId'))),
+  );
+}
+
+export async function addPlayerAction(form: FormData) {
+  await run('/commissioner', 'Player added.', ({ viewer, overview }) =>
+    addPlayerManually(db, viewer.actor, overview.season!.id, {
+      name: z.string().min(1).parse(form.get('name')),
+      position: position.parse(form.get('position')),
+      franchiseSmId: z.string().parse(form.get('franchise') ?? '') || null,
+    }),
   );
 }
