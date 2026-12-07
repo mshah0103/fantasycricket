@@ -111,6 +111,8 @@ export const team = pgTable(
     seasonId: integer('season_id').notNull().references(() => season.id),
     name: text('name').notNull(),
     memberId: integer('member_id').references(() => member.id),
+    /** FAAB left this season, whole millions (spec §9). */
+    faab: integer('faab').notNull().default(100),
   },
   (t) => [uniqueIndex('team_season_member').on(t.seasonId, t.memberId)],
 );
@@ -160,6 +162,8 @@ export const fixture = pgTable(
     voided: boolean('voided').notNull().default(false),
     /** Open data flags from the last poll (spec §11 health). */
     flags: jsonb('flags').$type<unknown[]>().notNull().default([]),
+    /** Commissioner asked for a re-pull (spec §13); the worker polls it on its next cycle. */
+    repullRequestedAt: tsz('repull_requested_at'),
   },
   (t) => [
     uniqueIndex('fixture_season_sportmonks').on(t.seasonId, t.sportmonksId),
@@ -317,6 +321,8 @@ export const roster = pgTable(
     acquiredVia: acquiredViaEnum('acquired_via').notNull(),
     price: integer('price'),
     droppedAt: tsz('dropped_at'),
+    /** A drop of a locked player, waiting for his gameweeks to close (spec §7.4). */
+    dropQueuedAt: tsz('drop_queued_at'),
   },
   (t) => [
     uniqueIndex('roster_active_player').on(t.seasonId, t.playerId).where(sql`${t.droppedAt} is null`),
@@ -356,3 +362,66 @@ export const jobRun = pgTable('job_run', {
   lastError: text('last_error'),
   detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
 });
+
+// ---------------------------------------------------------------------------
+// Transactions (M4): waivers, trades, stat corrections
+// ---------------------------------------------------------------------------
+export const claimStatusEnum = pgEnum('claim_status', ['pending', 'won', 'lost', 'failed', 'cancelled']);
+
+/** A blind FAAB claim (spec §9). */
+export const waiverClaim = pgTable(
+  'waiver_claim',
+  {
+    id: serial('id').primaryKey(),
+    seasonId: integer('season_id').notNull().references(() => season.id),
+    teamId: integer('team_id').notNull().references(() => team.id),
+    playerId: integer('player_id').notNull().references(() => player.id),
+    bid: integer('bid').notNull(),
+    dropPlayerId: integer('drop_player_id').references(() => player.id),
+    createdAt: tsz('created_at').notNull().defaultNow(),
+    status: claimStatusEnum('status').notNull().default('pending'),
+    processedAt: tsz('processed_at'),
+    reason: text('reason'),
+  },
+  (t) => [index('waiver_claim_season_status').on(t.seasonId, t.status), check('waiver_claim_bid', sql`${t.bid} >= 0`)],
+);
+
+export const tradeStatusEnum = pgEnum('trade_status', ['proposed', 'accepted', 'rejected', 'cancelled', 'vetoed', 'processed', 'failed']);
+
+/** A trade (spec §10.1). Players move from their `fromTeamId`; drops are named per team. */
+export const trade = pgTable(
+  'trade',
+  {
+    id: serial('id').primaryKey(),
+    seasonId: integer('season_id').notNull().references(() => season.id),
+    proposerTeamId: integer('proposer_team_id').notNull().references(() => team.id),
+    receiverTeamId: integer('receiver_team_id').notNull().references(() => team.id),
+    players: jsonb('players').$type<{ playerId: number; fromTeamId: number }[]>().notNull(),
+    drops: jsonb('drops').$type<{ playerId: number; teamId: number }[]>().notNull().default([]),
+    faabFromProposer: integer('faab_from_proposer').notNull().default(0),
+    faabFromReceiver: integer('faab_from_receiver').notNull().default(0),
+    status: tradeStatusEnum('status').notNull().default('proposed'),
+    proposedAt: tsz('proposed_at').notNull().defaultNow(),
+    acceptedAt: tsz('accepted_at'),
+    resolvedAt: tsz('resolved_at'),
+    reason: text('reason'),
+  },
+  (t) => [index('trade_season_status').on(t.seasonId, t.status)],
+);
+
+/** A commissioner stat correction (spec §13): overrides one source field for a player-match. */
+export const statCorrection = pgTable(
+  'stat_correction',
+  {
+    id: serial('id').primaryKey(),
+    seasonId: integer('season_id').notNull().references(() => season.id),
+    playerId: integer('player_id').notNull().references(() => player.id),
+    fixtureSmId: text('fixture_sm_id').notNull(),
+    field: text('field').notNull(),
+    value: integer('value').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: tsz('created_at').notNull().defaultNow(),
+    actorEmail: text('actor_email'),
+  },
+  (t) => [uniqueIndex('stat_correction_field').on(t.playerId, t.fixtureSmId, t.field)],
+);
