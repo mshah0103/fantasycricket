@@ -12,3 +12,5 @@ export * from './auction';
 export * from './lineups';
 export * from './live';
 export * from './matchups';
+export * from './transactions';
+export * from './corrections';

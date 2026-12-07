@@ -1,5 +1,5 @@
-import type { FieldingStats, HalfPoints, ScoreComponent } from './types.js';
-import { hp } from './points.js';
+import type { FieldingStats, HalfPoints, ScoreComponent } from './types';
+import { hp } from './points';
 
 export function scoreFielding(f: FieldingStats, phase: 'regulation' | 'super_over'): ScoreComponent[] {
   const out: ScoreComponent[] = [];

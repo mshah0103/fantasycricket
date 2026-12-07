@@ -2,7 +2,7 @@ import { and, asc, eq, ne } from 'drizzle-orm';
 import { fixture, gameweek, league, type Db } from '@fc/db';
 import {
   activeGameweeks, advanceGameweeks, applyFixturePoll, closeGameweek, currentSeason, ensureAllLineups, gameweeksToClose,
-  getJob, importFixtures, recordJob, recordPollError, refreshWinProbabilities, syncSquads, SYSTEM,
+  getJob, importFixtures, recordJob, recordPollError, refreshWinProbabilities, runDailyTransactions, syncSquads, SYSTEM,
 } from '@fc/league';
 import { dailyRunDue, fixtureGroup, lastDailyRunTime } from '@fc/rules';
 import {
@@ -107,7 +107,7 @@ export class Worker {
       .where(and(eq(fixture.seasonId, s.id), ne(gameweek.state, 'final'), eq(fixture.voided, false)));
     let polled = 0;
     for (const { f, gwId } of nonFinal) {
-      if (!pollDue(f, now)) continue;
+      if (!pollDue(f, now) && !f.repullRequestedAt) continue;
       polled++;
       if (await this.pollFixture(s.id, f.sportmonksId)) this.dirtyGameweeks.add(gwId);
     }
@@ -127,7 +127,7 @@ export class Worker {
 
   /**
    * The daily 03:00 ET run (spec §10.2 order): sync fixtures and squads, then close the gameweeks that are due
-   * (after a final re-pull of each of their fixtures). M4 adds queued drops, trades and waivers after the close.
+   * (after a final re-pull of each of their fixtures). Then queued drops, trades and waivers.
    */
   async daily() {
     const s = await this.season();
@@ -171,6 +171,7 @@ export class Worker {
         closed.push(g.number);
       }
       detail.closed = closed;
+      detail.transactions = await runDailyTransactions(db, s.id, lastDailyRunTime(started), this.now());
 
       await ensureAllLineups(db, s.id, this.now());
       for (const g of await activeGameweeks(db, s.id)) await refreshWinProbabilities(db, g.id, this.now(), this.deps.winProbRuns);
