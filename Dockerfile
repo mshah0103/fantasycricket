@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# Targets: `web` (the Next.js app) and `tools` (workspace + tsx, for db:migrate and the league:* CLIs).
+FROM node:22-alpine AS base
+RUN corepack enable
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/scoring/package.json packages/scoring/
+COPY packages/sportmonks/package.json packages/sportmonks/
+COPY packages/cricsheet/package.json packages/cricsheet/
+COPY packages/rules/package.json packages/rules/
+COPY packages/db/package.json packages/db/
+COPY packages/league/package.json packages/league/
+COPY apps/web/package.json apps/web/
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm --filter web build
+
+FROM node:22-alpine AS web
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=build --chown=node:node /app/apps/web/.next/standalone ./
+COPY --from=build --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+  CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
+CMD ["node", "apps/web/server.js"]
+
+FROM deps AS tools
+COPY . .
+ENTRYPOINT ["pnpm"]
+CMD ["db:migrate"]
