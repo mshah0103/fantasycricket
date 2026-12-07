@@ -1,0 +1,28 @@
+{
+  "name": "@fc/demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "demo:seed": "tsx src/cli/seed.ts",
+    "demo:live": "tsx src/cli/live.ts"
+  },
+  "dependencies": {
+    "@fc/db": "workspace:*",
+    "@fc/league": "workspace:*",
+    "@fc/rules": "workspace:*",
+    "@fc/scoring": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "vitest": "^3.2.7",
+    "@types/pg": "^8.23.1"
+  }
+}
