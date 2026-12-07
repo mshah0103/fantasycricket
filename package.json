@@ -6,6 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "pnpm -r exec tsc --noEmit",
+    "demo": "docker compose -f docker-compose.demo.yml up --build",
+    "demo:down": "docker compose -f docker-compose.demo.yml down",
     "sm:list-fixtures": "pnpm --filter @fc/sportmonks sm:list-fixtures",
     "sm:pull-history": "pnpm --filter @fc/sportmonks sm:pull-history",
     "sm:pull-squads": "pnpm --filter @fc/sportmonks sm:pull-squads",

@@ -1,0 +1,83 @@
+# A self-contained local demo with invented data. No .env, Sportmonks token, Cloudflare tunnel or real accounts.
+#   Start:  docker compose -f docker-compose.demo.yml up --build     (or: pnpm demo)
+#   Open:   http://localhost:3000  (the demo logins are printed when it's ready, and shown on the sign-in page)
+#   Stop:   Ctrl+C, then `docker compose -f docker-compose.demo.yml down`. Every start builds a fresh league.
+#
+# Kept apart from the real deployment: its own Compose project name, its own database (in memory, gone when
+# stopped), fixed throwaway secrets, and none of the production .env is read.
+name: fantasycricket-demo
+
+x-db: &db
+  DATABASE_URL: postgres://demo:demo@postgres:5432/demo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    # In memory: nothing is written to disk, and nothing survives `down`.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Wipes the demo database, migrates it and builds the league, then prints the logins.
+  seed:
+    build: { context: ., target: tools }
+    image: fantasycricket-demo-tools
+    command: ["--filter", "@fc/demo", "demo:seed"]
+    environment:
+      <<: *db
+      FC_DEMO: "1"
+      DEMO_PASSWORD: &password cricket-demo-password
+      DEMO_URL: http://localhost:${FC_DEMO_PORT:-3000}
+      DEMO_BALL_SECONDS: &ball ${DEMO_BALL_SECONDS:-4}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  # Stands in for the worker: plays the matches ball by ball and closes each gameweek when it's done.
+  live:
+    build: { context: ., target: tools }
+    image: fantasycricket-demo-tools
+    command: ["--filter", "@fc/demo", "demo:live"]
+    environment:
+      <<: *db
+      FC_DEMO: "1"
+      DEMO_URL: http://localhost:${FC_DEMO_PORT:-3000}
+      DEMO_BALL_SECONDS: *ball
+    depends_on:
+      seed: { condition: service_completed_successfully }
+
+  web:
+    build: { context: ., target: web }
+    image: fantasycricket-demo-web
+    environment:
+      <<: *db
+      # Throwaway secret: demo sessions only.
+      BETTER_AUTH_SECRET: demo-only-secret-not-for-real-use-0123456789
+      BETTER_AUTH_URL: http://localhost:${FC_DEMO_PORT:-3000}
+      REALTIME_PUBLIC_URL: ws://localhost:${FC_DEMO_REALTIME_PORT:-3001}/ws
+      FC_DEMO: "1"
+      DEMO_PASSWORD: *password
+      FC_DEMO_ACCOUNTS: commish@example.com,priya@example.com,sam@example.com,ravi@example.com
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    # Only on this computer, not the LAN.
+    ports:
+      - "127.0.0.1:${FC_DEMO_PORT:-3000}:3000"
+
+  realtime:
+    build: { context: ., target: realtime }
+    image: fantasycricket-demo-realtime
+    environment:
+      <<: *db
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    ports:
+      - "127.0.0.1:${FC_DEMO_REALTIME_PORT:-3001}:3001"

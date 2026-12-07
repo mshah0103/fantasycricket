@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Targets: `web` (the Next.js app), `realtime` (the auction server), `worker` (live scoring + daily run) and `tools` (workspace + tsx, for db:migrate and the league:* CLIs).
+# Targets: `web` (the Next.js app), `realtime` (the auction server), `worker` (live scoring + daily run) and `tools` (workspace + tsx, for db:migrate, the league:* CLIs and the demo).
 FROM node:22-alpine AS base
 RUN corepack enable
 WORKDIR /app
@@ -16,6 +16,7 @@ COPY apps/web/package.json apps/web/
 COPY apps/realtime/package.json apps/realtime/
 COPY apps/worker/package.json apps/worker/
 COPY packages/projections/package.json packages/projections/
+COPY packages/demo/package.json packages/demo/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 
 FROM deps AS build
