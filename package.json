@@ -20,7 +20,9 @@
     "league:invite": "pnpm --filter @fc/league league:invite",
     "league:import-fixtures": "pnpm --filter @fc/league league:import-fixtures",
     "sm:build-players": "pnpm --filter @fc/sportmonks sm:build-players",
-    "proj:backtest": "pnpm --filter @fc/projections proj:backtest"
+    "proj:backtest": "pnpm --filter @fc/projections proj:backtest",
+    "league:load-history": "pnpm --filter @fc/league league:load-history",
+    "league:sync-squads": "pnpm --filter @fc/league league:sync-squads"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

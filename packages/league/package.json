@@ -9,7 +9,9 @@
   "scripts": {
     "league:bootstrap": "tsx --env-file-if-exists=../../.env src/cli/bootstrap.ts",
     "league:import-fixtures": "tsx --env-file-if-exists=../../.env src/cli/import-fixtures.ts",
-    "league:invite": "tsx --env-file-if-exists=../../.env src/cli/invite.ts"
+    "league:invite": "tsx --env-file-if-exists=../../.env src/cli/invite.ts",
+    "league:load-history": "tsx --env-file-if-exists=../../.env src/cli/load-history.ts",
+    "league:sync-squads": "tsx --env-file-if-exists=../../.env src/cli/sync-squads.ts"
   },
   "dependencies": {
     "@fc/db": "workspace:*",
@@ -17,7 +19,8 @@
     "@fc/sportmonks": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "kysely": "0.29.9",
-    "tsx": "^4.20.0"
+    "tsx": "^4.20.0",
+    "@fc/projections": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0"
