@@ -7,3 +7,4 @@ export * from './lineup';
 export * from './standings';
 export * from './live';
 export * from './waivers';
+export * from './playoffs';

@@ -58,6 +58,7 @@ export const verification = pgTable('verification', {
 const tsz = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
 
 export const roleEnum = pgEnum('member_role', ['commissioner', 'co_commissioner', 'manager']);
+export const playoffRoundEnum = pgEnum('playoff_round', ['quarterfinal', 'semifinal', 'final']);
 export const gameweekStateEnum = pgEnum('gameweek_state', ['upcoming', 'live', 'awaiting_close', 'final']);
 
 export const league = pgTable('league', {
@@ -80,6 +81,8 @@ export const season = pgTable(
     draftCompletedAt: tsz('draft_completed_at'),
     /** Waiver tie-break order before any results (spec §9): team ids, fixed at draft setup. */
     waiverTiebreak: jsonb('waiver_tiebreak').$type<number[]>(),
+    /** Playoff seeds #1–#6 (team ids), fixed when the regular season's last gameweek closes (spec §6). */
+    playoffSeeds: jsonb('playoff_seeds').$type<number[]>(),
   },
   (t) => [
     uniqueIndex('season_league_year').on(t.leagueId, t.year),
@@ -186,6 +189,10 @@ export const matchup = pgTable(
     /** Latest Monte Carlo win probability for the home team (spec §12.4). */
     homeWinProb: doublePrecision('home_win_prob'),
     winProbAt: tsz('win_prob_at'),
+    /** Null for the regular season. */
+    round: playoffRoundEnum('round'),
+    /** Who advanced from a settled playoff matchup (ties broken by regular-season PF, then seed). */
+    winnerTeamId: integer('winner_team_id').references(() => team.id),
   },
   (t) => [index('matchup_season_gameweek').on(t.seasonId, t.gameweekNumber)],
 );
