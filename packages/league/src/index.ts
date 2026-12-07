@@ -14,3 +14,4 @@ export * from './live';
 export * from './matchups';
 export * from './transactions';
 export * from './corrections';
+export * from './playoffs';

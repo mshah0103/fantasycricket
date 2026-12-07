@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { matchupDetail, type LineupView } from '@fc/league';
+import { matchupDetail, playoffRoundLabel, type LineupView } from '@fc/league';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { Avatar } from '@/components/avatar';
 import { Card } from '@/components/card';
@@ -54,11 +54,12 @@ export default async function MatchupPage({ params }: { params: Promise<{ id: st
   return (
     <>
       {d.gameweek?.state === 'live' && <AutoRefresh />}
-      <Card title={`GW${gw}: ${d.homeName} vs ${d.awayName}`} action={<Link href={`/matchups?gw=${gw}`} className="text-xs text-zinc-500 hover:underline">All matchups</Link>}>
+      <Card title={`GW${gw}${d.matchup.round ? ` ${playoffRoundLabel(d.matchup.round)}` : ''}: ${d.homeName} vs ${d.awayName}`} action={<Link href={`/matchups?gw=${gw}`} className="text-xs text-zinc-500 hover:underline">All matchups</Link>}>
         {settled ? (
           <p className="text-sm">
             Final: {pts(d.matchup.homePoints)} – {pts(d.matchup.awayPoints)}
-            {d.matchup.homePoints === d.matchup.awayPoints && ' (tie)'}
+            {d.matchup.homePoints === d.matchup.awayPoints && (d.matchup.round ? ' (tie: decided on regular-season PF, then seed)' : ' (tie)')}
+            {d.matchup.winnerTeamId && ` · ${d.matchup.winnerTeamId === d.matchup.homeTeamId ? d.homeName : d.awayName} advance`}
           </p>
         ) : (
           <>
