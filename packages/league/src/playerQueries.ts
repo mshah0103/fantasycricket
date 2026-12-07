@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { fixture, franchise, player, playerMatch, season, seasonPlayer, type Db } from '@fc/db';
+import { fixture, franchise, player, playerMatch, roster, season, seasonPlayer, team, type Db } from '@fc/db';
 import { chanceOfPlaying, DEFAULT_PARAMS, perMatchProjection, projectionRange } from '@fc/projections';
 import { rankByPosition, type Ranked } from './ranking';
 
@@ -137,11 +137,12 @@ export async function listSeasonPool(db: Db, seasonId: number) {
     .innerJoin(player, eq(player.id, seasonPlayer.playerId))
     .where(eq(seasonPlayer.seasonId, seasonId))
     .orderBy(asc(player.name));
-  const [projections, lastSeason, thisSeason, teams] = await Promise.all([
+  const [projections, lastSeason, thisSeason, teams, owners] = await Promise.all([
     projectSeasonPool(db, seasonId),
     seasonRankings(db, s.year - 1),
     seasonRankings(db, s.year),
     franchiseNames(db),
+    seasonOwners(db, seasonId),
   ]);
   const last = new Map(lastSeason.map((r) => [r.playerId, r]));
   const cur = new Map(thisSeason.map((r) => [r.playerId, r]));
@@ -159,7 +160,18 @@ export async function listSeasonPool(db: Db, seasonId: number) {
     lastSeason: last.get(p.id) ?? null,
     thisSeason: cur.get(p.id) ?? null,
     projection: projections.get(p.id) ?? null,
+    owner: owners.get(p.id) ?? null,
   }));
+}
+
+/** Active roster owner of each player this season: player id → { teamId, name }. */
+export async function seasonOwners(db: Db, seasonId: number): Promise<Map<number, { teamId: number; name: string }>> {
+  const rows = await db
+    .select({ playerId: roster.playerId, teamId: roster.teamId, name: team.name })
+    .from(roster)
+    .innerJoin(team, eq(team.id, roster.teamId))
+    .where(and(eq(roster.seasonId, seasonId), sql`${roster.droppedAt} is null`));
+  return new Map(rows.map((r) => [r.playerId, { teamId: r.teamId, name: r.name }]));
 }
 
 type PhaseStats = {

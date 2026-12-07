@@ -1,6 +1,6 @@
 # Deploying on Unraid
 
-The app runs as Docker Compose services (spec §14): `postgres`, `migrate` (runs once per start), `web`, and `cloudflared`. The realtime server (M2) and the worker (M1b/M3) join later.
+The app runs as Docker Compose services (spec §14): `postgres`, `migrate` (runs once per start), `web`, `realtime` (the auction draft room), and `cloudflared`. The worker joins in M3.
 
 ## 1. One-time setup outside the server
 
@@ -15,7 +15,9 @@ The app runs as Docker Compose services (spec §14): `postgres`, `migrate` (runs
 
 **Cloudflare named tunnel.** Zero Trust → Networks → Tunnels → Create a tunnel (Cloudflared).
 1. Copy the token from the install command into `TUNNEL_TOKEN`.
-2. Public hostname: `fantasy.example.com` → service `http://web:3000`.
+2. Public hostnames, in this order (the first match wins):
+   - `fantasy.example.com`, path `ws` → service `http://realtime:3001` (the auction draft room)
+   - `fantasy.example.com` (no path) → service `http://web:3000`
 
 No router ports are opened.
 
