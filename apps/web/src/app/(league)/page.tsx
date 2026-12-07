@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Card } from '@/components/card';
 import { Flash } from '@/components/flash';
 import { getViewerLeague } from '@/lib/viewer';
@@ -18,7 +19,10 @@ export default async function LeaguePage({ searchParams }: { searchParams: Promi
             <input name="name" defaultValue={myTeam.name} maxLength={40} className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950" />
             <button className="rounded-lg bg-zinc-900 px-3 py-2 text-sm font-medium text-white dark:bg-white dark:text-zinc-900">Rename</button>
           </form>
-          <p className="mt-2 text-sm text-zinc-500">Rosters arrive with the auction draft.</p>
+          <p className="mt-2 text-sm text-zinc-500">
+            Set your lineup on <Link href="/team" className="underline">My team</Link>; live scores are on{' '}
+            <Link href="/matchups" className="underline">Matchups</Link>.
+          </p>
         </Card>
       )}
       <Card title={`Teams (${overview.teams.length})`}>

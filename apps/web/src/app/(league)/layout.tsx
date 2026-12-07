@@ -8,6 +8,9 @@ export default async function LeagueLayout({ children }: { children: React.React
   const { overview, myTeam, isCommish } = await getViewerLeague();
   const links = [
     { href: '/', label: 'League' },
+    { href: '/team', label: 'My team' },
+    { href: '/matchups', label: 'Matchups' },
+    { href: '/standings', label: 'Standings' },
     { href: '/players', label: 'Players' },
     { href: '/rankings', label: 'Rankings' },
     { href: '/draft', label: 'Draft' },
