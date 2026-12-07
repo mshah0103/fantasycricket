@@ -5,7 +5,7 @@ import { z } from 'zod';
 import {
   assignTeam, buildSeasonGameweeks, generateSchedule, inviteMember, LeagueError, PermissionError,
   publishSchedule, reassignFixture, removeMember, renameTeam, setCoCommissioner, setPlayerPosition, setPlayerActive,
-  linkPlayer, addPlayerManually,
+  linkPlayer, addPlayerManually, setupAuction,
 } from '@fc/league';
 import { db } from '@/lib/db';
 import { getViewerLeague } from '@/lib/viewer';
@@ -115,6 +115,21 @@ export async function addPlayerAction(form: FormData) {
       name: z.string().min(1).parse(form.get('name')),
       position: position.parse(form.get('position')),
       franchiseSmId: z.string().parse(form.get('franchise') ?? '') || null,
+    }),
+  );
+}
+
+export async function setupDraftAction(form: FormData) {
+  const seed = z.union([z.literal('').transform(() => undefined), z.coerce.number().int().min(0)]).parse(form.get('seed') ?? '');
+  const draftAtRaw = z.string().parse(form.get('draftAt') ?? '');
+  const offset = z.coerce.number().int().parse(form.get('tzOffset') ?? '0'); // minutes, from the browser
+  const draftAt = draftAtRaw ? new Date(Date.parse(`${draftAtRaw}:00Z`) + offset * 60000).toISOString() : null;
+  await run('/commissioner', 'Draft set up.', ({ viewer, overview }) =>
+    setupAuction(db, viewer.actor, overview.season!.id, {
+      seed,
+      draftAt,
+      nominationSeconds: z.coerce.number().int().parse(form.get('nominationSeconds') ?? '60'),
+      bidSeconds: z.coerce.number().int().parse(form.get('bidSeconds') ?? '15'),
     }),
   );
 }
