@@ -13,3 +13,4 @@ export * from './gates.js';
 export { findLeagueId, findIplLeagueId, listIplSeasons, listSeasonFixtures, type FixtureListing } from './discover.js';
 export { battingAndFielding } from './normalize/batting.js';
 export { bowlingFromBalls } from './normalize/bowling.js';
+export * from './players.js';

@@ -173,3 +173,76 @@ export const activityLog = pgTable(
 
 export type Role = (typeof roleEnum.enumValues)[number];
 export type GameweekState = (typeof gameweekStateEnum.enumValues)[number];
+
+// ---------------------------------------------------------------------------
+// Players (M1b): franchises, the player directory, season pools, and scored player-matches.
+// ---------------------------------------------------------------------------
+export const positionEnum = pgEnum('player_position', ['WK', 'BAT', 'ALL', 'BWL']);
+
+export const franchise = pgTable('franchise', {
+  smTeamId: text('sm_team_id').primaryKey(),
+  name: text('name').notNull(),
+  code: text('code'),
+  imageUrl: text('image_url'),
+});
+
+export const player = pgTable(
+  'player',
+  {
+    id: serial('id').primaryKey(),
+    sportmonksId: text('sportmonks_id').unique(),
+    cricsheetId: text('cricsheet_id').unique(),
+    name: text('name').notNull(),
+    smPositionName: text('sm_position_name'),
+    position: positionEnum('position'),
+    positionOverridden: boolean('position_overridden').notNull().default(false),
+    imageUrl: text('image_url'),
+    manual: boolean('manual').notNull().default(false),
+  },
+  (t) => [index('player_name').on(t.name)],
+);
+
+/** A player in a season's pool (spec §7.3): the season squads plus commissioner adds. */
+export const seasonPlayer = pgTable(
+  'season_player',
+  {
+    id: serial('id').primaryKey(),
+    seasonId: integer('season_id').notNull().references(() => season.id),
+    playerId: integer('player_id').notNull().references(() => player.id),
+    franchiseSmId: text('franchise_sm_id'),
+    inSquad: boolean('in_squad').notNull().default(true),
+    active: boolean('active').notNull().default(true),
+    firstSeenAt: tsz('first_seen_at').notNull().defaultNow(),
+    lastSeenAt: tsz('last_seen_at').notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('season_player_unique').on(t.seasonId, t.playerId)],
+);
+
+/** One scored IPL player-match under the rules version it records (spec §12.1, §14). */
+export const playerMatch = pgTable(
+  'player_match',
+  {
+    id: serial('id').primaryKey(),
+    playerId: integer('player_id').notNull().references(() => player.id),
+    fixtureSmId: text('fixture_sm_id').notNull(),
+    year: integer('year').notNull(),
+    startingAt: tsz('starting_at').notNull(),
+    round: text('round'),
+    matchNumber: integer('match_number'),
+    teamSmId: text('team_sm_id').notNull(),
+    opponentSmId: text('opponent_sm_id'),
+    totalHalfPoints: integer('total_half_points').notNull(),
+    rulesVersion: text('rules_version').notNull(),
+    stats: jsonb('stats').$type<Record<string, unknown>>().notNull(),
+    components: jsonb('components').$type<unknown[]>().notNull(),
+    flags: jsonb('flags').$type<unknown[]>().notNull().default([]),
+    final: boolean('final').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('player_match_unique').on(t.playerId, t.fixtureSmId),
+    index('player_match_year').on(t.year),
+    index('player_match_fixture').on(t.fixtureSmId),
+  ],
+);
+
+export type PlayerPosition = (typeof positionEnum.enumValues)[number];
