@@ -8,7 +8,7 @@ Private IPL cricket fantasy league. TypeScript pnpm monorepo.
 - `packages/rules` (`@fc/rules`): pure league rules (seeded round robin, gameweek windows; later locks, FAAB, trades, standings).
 - `packages/db` (`@fc/db`): Drizzle schema and migrations; PGlite for tests.
 - `packages/league` (`@fc/league`): league services (setup, fixtures and gameweeks, schedule, activity log) and the `league:*` CLIs.
-- `apps/web`: the Next.js app (Google sign-in via Better Auth, league pages, commissioner tools).
+- `apps/web`: the Next.js app (invite-only email + password sign-in with optional two-factor via Better Auth, league pages, commissioner tools).
 
 Deployment on Unraid: [docs/deploy.md](docs/deploy.md).
 

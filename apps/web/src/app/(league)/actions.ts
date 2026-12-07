@@ -8,6 +8,7 @@ import {
   linkPlayer, addPlayerManually, setupAuction, moveLineupPlayer, closeGameweek, reopenGameweek,
   addFreeAgent, submitClaim, dropPlayer, cancelQueuedDrop, cancelClaim, proposeTrade, respondToTrade, cancelTrade,
   vetoTrade, forceAdd, forceDrop, correctStat, CORRECTABLE_FIELDS, setFixtureVoided, requestRepull, type CorrectableField,
+  createAccessLink,
 } from '@fc/league';
 import type { Slot } from '@fc/rules';
 import { db } from '@/lib/db';
@@ -262,4 +263,21 @@ export async function fixtureVoidAction(form: FormData) {
 
 export async function repullAction(form: FormData) {
   await run('/health', 'Re-pull requested: the worker picks it up within a minute.', ({ viewer }) => requestRepull(db, viewer.actor, id.parse(form.get('fixtureId'))));
+}
+
+export type AccessLinkResult = { url: string; purpose: 'invite' | 'reset'; email: string; expiresAt: string } | { error: string };
+
+/** A one-time invite or password-reset link for a member. Returned to the page, never put in a URL or a log. */
+export async function accessLinkAction(memberId: number): Promise<AccessLinkResult> {
+  const { viewer, overview } = await getViewerLeague();
+  try {
+    const link = await createAccessLink(db, viewer.actor, overview.league.id, id.parse(memberId));
+    const base = (process.env.BETTER_AUTH_URL ?? '').replace(/\/+$/, '');
+    return { url: `${base}/link/${link.token}`, purpose: link.purpose, email: link.email, expiresAt: link.expiresAt.toISOString() };
+  } catch (e) {
+    if (e instanceof LeagueError || e instanceof PermissionError || e instanceof z.ZodError) {
+      return { error: e instanceof z.ZodError ? 'Check the form and try again.' : e.message };
+    }
+    throw e;
+  }
 }
