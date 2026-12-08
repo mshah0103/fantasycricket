@@ -1,5 +1,16 @@
 # Sportmonks test fixtures (real IPL 2025 responses)
 
+**These files are not in the repository.** Sportmonks' terms of service (art. 6.2) forbid distributing their data
+to third parties, so the JSON files here are git-ignored. Recreate them from your own raw archive
+(`data/sportmonks/`, filled by `pnpm sm:pull-history` with your token):
+
+```sh
+pnpm sm:export-test-fixtures
+```
+
+Without them, `pnpm test` skips the test files that read them (listed in [`../smFixtures.ts`](../smFixtures.ts)) and
+prints a note. Everything else runs.
+
 Each file is the latest successful archived body of
 `GET /fixtures/:id?include=batting,bowling,balls,lineup,runs,scoreboards`
 (`{ "data": { ... } }`), pretty-printed by

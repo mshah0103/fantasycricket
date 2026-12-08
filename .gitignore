@@ -10,3 +10,5 @@ backups/
 pgdata/
 
 !.env.example
+# Real Sportmonks responses: their terms forbid redistribution. Export locally with `pnpm sm:export-test-fixtures`.
+packages/sportmonks/test/fixtures/*.json

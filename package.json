@@ -12,6 +12,7 @@
     "sm:pull-history": "pnpm --filter @fc/sportmonks sm:pull-history",
     "sm:pull-squads": "pnpm --filter @fc/sportmonks sm:pull-squads",
     "sm:export-fixture": "pnpm --filter @fc/sportmonks sm:export-fixture",
+    "sm:export-test-fixtures": "pnpm --filter @fc/sportmonks sm:export-test-fixtures",
     "sm:build-history": "pnpm --filter @fc/sportmonks sm:build-history",
     "sm:record": "pnpm --filter @fc/sportmonks sm:record",
     "sm:gates": "pnpm --filter @fc/sportmonks sm:gates",

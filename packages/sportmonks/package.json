@@ -14,7 +14,8 @@
     "sm:build-history": "tsx --env-file-if-exists=../../.env src/cli/build-history.ts",
     "sm:gates": "tsx --env-file-if-exists=../../.env src/cli/gates.ts",
     "sm:export-fixture": "tsx --env-file-if-exists=../../.env src/cli/export-fixture.ts",
-    "sm:build-players": "tsx --env-file-if-exists=../../.env src/cli/build-players.ts"
+    "sm:build-players": "tsx --env-file-if-exists=../../.env src/cli/build-players.ts",
+    "sm:export-test-fixtures": "tsx --env-file-if-exists=../../.env src/cli/export-test-fixtures.ts"
   },
   "dependencies": {
     "@fc/scoring": "workspace:*",

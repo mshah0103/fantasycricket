@@ -4,13 +4,13 @@ The app runs as Docker Compose services (spec §14): `postgres`, `migrate` (runs
 
 ## 1. One-time setup outside the server
 
-**Subdomain.** `cricket.marshyperx.com` on Cloudflare. That is `BETTER_AUTH_URL` (`https://cricket.marshyperx.com`).
+**Subdomain.** `cricket.example.com` on Cloudflare. That is `BETTER_AUTH_URL` (`https://cricket.example.com`).
 
 **Cloudflare named tunnel.** Zero Trust → Networks → Tunnels → Create a tunnel (Cloudflared).
 1. Copy the token from the install command into `TUNNEL_TOKEN`.
 2. Public hostnames, in this order (the first match wins):
-   - `cricket.marshyperx.com`, path `ws` → service `http://realtime:3001` (the auction draft room)
-   - `cricket.marshyperx.com` (no path) → service `http://web:3000`
+   - `cricket.example.com`, path `ws` → service `http://realtime:3001` (the auction draft room)
+   - `cricket.example.com` (no path) → service `http://web:3000`
 
 No router ports are opened. Sign-in is local (email + password, optional authenticator app), so there is no Google or other OAuth setup. See [security.md](security.md) for how accounts, passwords and TLS are handled.
 
